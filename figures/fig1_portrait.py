@@ -35,9 +35,9 @@ OUT_PDF = Path("figures/fig1_teaser.pdf")
 OUT_PNG = Path("figures/fig1_teaser.png")
 
 # image/MV file prefix per role, and the role key in fig1_clips.json. Generated clips are
-# uid-keyed (generator::video_id); the figure shows gen3, the football clip (gen1 has a
-# burned-in caption bar).
-GEN_KEY = "gen3"
+# uid-keyed (generator::video_id). The figure shows gen6 (a bridge over a lake): a water/sky scene
+# like the real and uncertain clips that survives the wide strip crop.
+GEN_KEY = "gen6"
 ROLE_FILE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
 SPEC_ROLE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
 ROLE_LABEL = {"gen": "generated", "real": "real", "unc": "uncertain"}

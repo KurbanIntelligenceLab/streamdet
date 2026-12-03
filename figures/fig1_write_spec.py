@@ -21,6 +21,11 @@ CLIPS = [  # (role, video_id)
     ("gen1", "cogvideo::05524___the sun is shining through the window of a car"),
     ("gen2", "cogvideo::03710___a red lawn mower sitting on top of a table"),
     ("gen3", "cogvideo::01812___a blurry image of a football team running on a field"),
+    ("gen4", "cogvideo::02830___a river surrounded by trees and rocks"),
+    ("gen5", "cogvideo::04517___a large white boat sitting on top of a dock"),
+    ("gen6", "cogvideo::06568___a large green bridge over a body of water"),
+    ("gen7", "cogvideo::10706___a fighter jet flying over a body of water"),
+    ("gen8", "cogvideo::03326___two planes are flying in the sky side by side"),
     ("real4", "-0T8xWzJ_IY-Scene-008"),
     ("unc1", "-0fnGi9g4ho-Scene-005"),
 ]

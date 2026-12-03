@@ -41,6 +41,66 @@
    ]
   },
   {
+   "video_id": "cogvideo::02830___a river surrounded by trees and rocks",
+   "role": "gen4",
+   "scores": [
+    0.9222,
+    0.9722
+   ],
+   "running_max": [
+    0.9222,
+    0.9722
+   ]
+  },
+  {
+   "video_id": "cogvideo::04517___a large white boat sitting on top of a dock",
+   "role": "gen5",
+   "scores": [
+    0.9288,
+    0.9884
+   ],
+   "running_max": [
+    0.9288,
+    0.9884
+   ]
+  },
+  {
+   "video_id": "cogvideo::06568___a large green bridge over a body of water",
+   "role": "gen6",
+   "scores": [
+    0.9253,
+    0.9867
+   ],
+   "running_max": [
+    0.9253,
+    0.9867
+   ]
+  },
+  {
+   "video_id": "cogvideo::10706___a fighter jet flying over a body of water",
+   "role": "gen7",
+   "scores": [
+    0.8684,
+    0.9914
+   ],
+   "running_max": [
+    0.8684,
+    0.9914
+   ]
+  },
+  {
+   "video_id": "cogvideo::03326___two planes are flying in the sky side by side",
+   "role": "gen8",
+   "scores": [
+    0.9261,
+    0.9616
+   ],
+   "running_max": [
+    0.9261,
+    0.9616
+   ]
+  },
+  {
    "video_id": "-0T8xWzJ_IY-Scene-008",
    "role": "real4",
    "scores": [
