@@ -3,8 +3,9 @@
 (exit early / defer to GPU reasoning / commit real), so the streaming
 decisions are the visual product. Absolute-inch grid, explicit gutters.
 
-Run: python Code/streamdet/fig1_portrait.py
-Writes Paper/ver2/fig1_teaser.pdf (+ PNG preview).
+Run from the repo root: python figures/fig1_portrait.py
+Writes figures/fig1_teaser.pdf (+ PNG preview beside it).
+Camera-ready: serif text, no subtitles, short labels (the caption carries the detail).
 """
 from __future__ import annotations
 
@@ -29,20 +30,25 @@ PGREEN = "#E4F4EF"
 VERM = "#D55E00"
 
 DATA = Path("results/fig1-data")
-SPEC = json.loads(Path("Code/streamdet/fig1_clips.json").read_text())
-OUT_PDF = Path("Paper/ver2/fig1_teaser.pdf")
-OUT_PNG = Path("/private/tmp/claude-501/-Volumes-Stash-Projects-streamdet/"
-               "eb058455-0215-426e-852a-d1590f23b6f3/scratchpad/fig1_preview.png")
+SPEC = json.loads(Path("figures/fig1_clips.json").read_text())
+OUT_PDF = Path("figures/fig1_teaser.pdf")
+OUT_PNG = Path("figures/fig1_teaser.png")
 
-ROLE_FILE = {"gen": "gen", "real": "real4", "unc": "unc1"}
+# image/MV file prefix per role, and the role key in fig1_clips.json. Generated clips are
+# uid-keyed (generator::video_id); the figure shows gen3, the football clip (gen1 has a
+# burned-in caption bar).
+GEN_KEY = "gen3"
+ROLE_FILE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
+SPEC_ROLE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
 ROLE_LABEL = {"gen": "generated", "real": "real", "unc": "uncertain"}
 ROLE_COLOR = {"gen": BLUE, "real": GREEN, "unc": DORANGE}
 
-FIG_W, FIG_H = 3.32, 4.22
+FIG_W, FIG_H = 3.32, 3.885   # camera-ready: 0.10 in shorter (subtitles removed)
 
 plt.rcParams.update({
-    "font.family": "sans-serif",
-    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"],
+    "font.family": "serif",
+    "font.serif": ["Times New Roman", "Times", "Nimbus Roman", "STIXGeneral", "DejaVu Serif"],
+    "mathtext.fontset": "stix",
     "font.size": 6.5,
     "axes.linewidth": 0.6,
     "pdf.fonttype": 42,
@@ -50,7 +56,7 @@ plt.rcParams.update({
 })
 
 LEFT, RIGHT = 0.10, 3.22
-CELL_H = 0.27
+CELL_H = 0.26
 
 
 def IN(x, y, w, h):
@@ -62,7 +68,7 @@ def TX(x, y):
 
 
 def traj(role):
-    key = ROLE_FILE[role]
+    key = SPEC_ROLE[role]
     for c in SPEC["clips"]:
         if c["role"] == key:
             return np.array(c["running_max"], float)
@@ -70,7 +76,7 @@ def traj(role):
 
 
 def raw(role):
-    key = ROLE_FILE[role]
+    key = SPEC_ROLE[role]
     for c in SPEC["clips"]:
         if c["role"] == key:
             return np.array(c.get("scores", c["running_max"]), float)
@@ -89,32 +95,51 @@ def crop_to(img, aspect):
 
 
 def mv_crop(gx, gy, aspect):
+    """Crop the macroblock grid exactly as crop_to crops the frame (centre, to aspect)."""
     gh, gw = gx.shape
     tw = int(gh * aspect)
-    if gw > tw:
+    if gw >= tw:
         c0 = (gw - tw) // 2
         return gx[:, c0:c0 + tw], gy[:, c0:c0 + tw]
-    return gx, gy
+    th = max(1, int(round(gw / aspect)))
+    r0 = (gh - th) // 2
+    return gx[r0:r0 + th], gy[r0:r0 + th]
 
 
-def quiver_panel(ax, frame_path, npz_path, gop_key, aspect,
-                 keep_frac=0.22, step=2, scale=40):
+MV_ROWS = 4        # arrows per panel column: one common grid density for every panel
+MV_GAIN = 4.0      # drawn length, in grid cells, per macroblock (16 px) of displacement
+MV_CAP = 1.6       # longest drawn arrow, in grid cells (longer vectors are clipped)
+
+
+def quiver_panel(ax, frame_path, npz_path, gop_key, aspect):
+    """Every panel uses the same rule: the mean motion vector of each grid cell, drawn
+    with length proportional to its displacement in macroblocks, clipped at MV_CAP."""
     img = crop_to(mpimg.imread(frame_path), aspect)
     ax.imshow(img, interpolation="lanczos", alpha=0.94)
     mv = np.load(npz_path)
     gx, gy = mv_crop(mv[f"{gop_key}_x"], mv[f"{gop_key}_y"], aspect)
-    gx = gx[::step, ::step]
-    gy = gy[::step, ::step]
     gh, gw = gx.shape
     H, W = img.shape[:2]
-    X, Y = np.meshgrid((np.arange(gw) + 0.5) * W / gw,
-                       (np.arange(gh) + 0.5) * H / gh)
-    mag = np.hypot(gx, gy)
-    thr = np.quantile(mag[mag > 0], 1 - keep_frac) if (mag > 0).any() else 0
-    keep = mag >= max(thr, 1e-6)
-    ax.quiver(X[keep], Y[keep], gx[keep], -gy[keep],
-              color=VERM, scale=scale, width=0.010, alpha=1.0,
-              edgecolor="white", linewidth=0.4, zorder=3)
+    rows = MV_ROWS
+    cols = max(1, int(round(rows * W / H)))
+    # block-average the macroblock field onto a rows x cols grid
+    ri = np.linspace(0, gh, rows + 1).astype(int)
+    ci = np.linspace(0, gw, cols + 1).astype(int)
+    U = np.array([[gx[ri[i]:ri[i + 1], ci[j]:ci[j + 1]].mean() for j in range(cols)]
+                  for i in range(rows)])
+    V = np.array([[gy[ri[i]:ri[i + 1], ci[j]:ci[j + 1]].mean() for j in range(cols)]
+                  for i in range(rows)])
+    cell = H / rows
+    L = np.hypot(U, V) / 16.0 * MV_GAIN                 # length in cells
+    f = np.where(L > MV_CAP, MV_CAP / np.maximum(L, 1e-9), 1.0)
+    U, V = U / 16.0 * MV_GAIN * f * cell, V / 16.0 * MV_GAIN * f * cell
+    X, Y = np.meshgrid((np.arange(cols) + 0.5) * W / cols, (np.arange(rows) + 0.5) * H / rows)
+    keep = np.hypot(U, V) > 0.40 * cell
+    ax.quiver(X[keep], Y[keep], U[keep], V[keep], angles="xy", scale_units="xy", scale=1,
+              color=VERM, width=0.008, headwidth=3.6, headlength=3.6, headaxislength=3.2,
+              edgecolor="white", linewidth=0.3, zorder=3)
+    ax.set_xlim(0, W)
+    ax.set_ylim(H, 0)
     ax.set_xticks([])
     ax.set_yticks([])
 
@@ -179,7 +204,7 @@ def section_header(fig, y, num, title, sub=None, left=False):
     ren = fig.canvas.get_renderer()
     R = 0.088          # badge radius, inches
     GAP = 0.115        # badge-to-title gap, inches
-    hp = _heavy_path()
+    hp = None   # camera-ready: bold serif to match the body text
     tkw = ({"fontproperties": fm.FontProperties(fname=hp, size=8.0)} if hp
            else {"fontsize": 8.0, "fontweight": "bold"})
     dkw = ({"fontproperties": fm.FontProperties(fname=hp, size=7.0)} if hp
@@ -206,11 +231,10 @@ def section_header(fig, y, num, title, sub=None, left=False):
 
 # ------------------------------------------------------------- section 1
 def strip_row(fig):
-    section_header(fig, 4.055, "1", "Video Arrives as Compressed GOPs",
-                   "one cell per group-of-pictures, in decode order")
+    section_header(fig, 3.735, "1", "Video arrives one GOP at a time")
     n, gapx = 4, 0.045
     cell_w = (RIGHT - LEFT - (n - 1) * gapx) / n
-    lane_tops = {"gen": 3.810, "real": 3.490, "unc": 3.170}
+    lane_tops = {"gen": 3.575, "real": 3.280, "unc": 2.985}
     aspect = cell_w / CELL_H
     for role, ytop in lane_tops.items():
         y0 = ytop - CELL_H
@@ -229,7 +253,7 @@ def strip_row(fig):
                 s.set_linewidth(0.9)
             if k == 0:
                 ax.text(0.05, 0.80, ROLE_LABEL[role],
-                        transform=ax.transAxes, fontsize=5.3,
+                        transform=ax.transAxes, fontsize=6.0,
                         fontweight="bold", color="white",
                         bbox=dict(boxstyle="round,pad=0.25",
                                   fc=ROLE_COLOR[role], ec="none"), zorder=5)
@@ -244,10 +268,10 @@ def strip_row(fig):
                 s.set_edgecolor("#B9C0C9")
                 s.set_linewidth(0.7)
                 s.set_linestyle((0, (2.5, 2.5)))
-            ax.text(0.5, 0.5, "stream ends\n(generated clips run short)",
-                    ha="center", va="center", fontsize=5.2, color=GRAY,
+            ax.text(0.5, 0.5, "clip ends",
+                    ha="center", va="center", fontsize=6.5, color=GRAY,
                     style="italic", transform=ax.transAxes, linespacing=1.4)
-    ay = lane_tops["unc"] - CELL_H - 0.125
+    ay = lane_tops["unc"] - CELL_H - 0.105
     ov = _overlay(fig)
     from matplotlib.patches import Circle, Polygon
     from matplotlib.collections import LineCollection
@@ -284,39 +308,36 @@ def strip_row(fig):
         ov.add_patch(Circle((cxk, ay), 0.032, facecolor=VERM,
                             edgecolor="white", linewidth=0.8, zorder=9))
         ov.text(cxk, ay - 0.078, f"$t_{{{k+1}}}$", ha="center", va="center",
-                fontsize=5.4, color=GRAY, zorder=9)
-    return ay - 0.115
+                fontsize=6.3, color=GRAY, zorder=9)
+    return ay - 0.100
 
 
 # ------------------------------------------------------------- section 2
 def mv_row(fig, top):
-    hy = top - 0.125
-    section_header(fig, hy, "2", "The Encoder Already Computed Motion",
-                   "a CPU parse of ${\\sim}10^5$ MACs per GOP, no pixel "
-                   "forward pass, gives score $s_t$")
-    p_h, gapx = 0.42, 0.10
+    hy = top - 0.105
+    section_header(fig, hy, "2", "The bitstream already holds the motion")
+    p_h, gapx = 0.37, 0.10
     p_w = (RIGHT - LEFT - gapx) / 2
-    y0 = hy - 0.115 - 0.09 - p_h
+    y0 = hy - 0.135 - p_h          # no subtitle line
     aspect = p_w / p_h
     axg = fig.add_axes(IN(LEFT, y0, p_w, p_h))
-    quiver_panel(axg, DATA / "gen_f1.jpg", DATA / "gen_mv.npz", "g1", aspect,
-                 keep_frac=0.10)
+    quiver_panel(axg, DATA / f"{ROLE_FILE['gen']}_f1.jpg", DATA / f"{ROLE_FILE['gen']}_mv.npz", "g1", aspect)
     for s in axg.spines.values():
         s.set_edgecolor(BLUE)
         s.set_linewidth(1.0)
-    axg.text(0.04, 0.86, "generated: sparse motion",
-             transform=axg.transAxes, fontsize=5.3, fontweight="bold",
+    axg.text(0.04, 0.86, "generated: erratic motion",
+             transform=axg.transAxes, fontsize=6.0, fontweight="bold",
              color="white",
              bbox=dict(boxstyle="round,pad=0.25", fc=BLUE, ec="none"),
              zorder=5)
     axr = fig.add_axes(IN(LEFT + p_w + gapx, y0, p_w, p_h))
     quiver_panel(axr, DATA / "real4_f1.jpg", DATA / "real4_mv.npz", "g1",
-                 aspect, keep_frac=0.14)
+                 aspect)
     for s in axr.spines.values():
         s.set_edgecolor(GREEN)
         s.set_linewidth(1.0)
-    axr.text(0.04, 0.86, "real: rich motion", transform=axr.transAxes,
-             fontsize=5.3, fontweight="bold", color="white",
+    axr.text(0.04, 0.86, "real: smooth motion", transform=axr.transAxes,
+             fontsize=6.0, fontweight="bold", color="white",
              bbox=dict(boxstyle="round,pad=0.25", fc=GREEN, ec="none"),
              zorder=5)
     return y0
@@ -328,14 +349,12 @@ def chart_row(fig, mv_bottom):
     from matplotlib.lines import Line2D
     from matplotlib.offsetbox import AnnotationBbox, OffsetImage
     tau, w = float(SPEC["tau"]), float(SPEC["width"])
-    hy = mv_bottom - 0.185
-    section_header(fig, hy, "3", "One Monotone Score, Three Decisions",
-                   "take the running max, then gate once at the end",
-                   left=True)
+    hy = mv_bottom - 0.150
+    section_header(fig, hy, "3", "One score, three outcomes", left=True)
 
     # legend strip: line-style key lives BELOW the graph, centred under the
     # plot's data span (drawn later, once ch_bot is known)
-    ch_top = hy - 0.225
+    ch_top = hy - 0.150            # no subtitle line
     ch_bot = 0.420     # plot sits low; cards are decoupled onto the overlay
     YLO, YHI = -0.07, 1.12          # chart data y-range (also the card frame)
     axs = fig.add_axes(IN(0.38, ch_bot, RIGHT - 0.38, ch_top - ch_bot))
@@ -350,12 +369,9 @@ def chart_row(fig, mv_bottom):
                      zorder=0, lw=0)
     axs.plot([0.55, 8.45], [tau, tau], color=INK, ls=(0, (5, 2.4)),
              lw=1.0, zorder=2, clip_on=False)
-    axs.text(0.72, tau + 0.05, "gate $\\tau$", fontsize=5.6,
+    axs.text(0.72, tau + 0.05, "threshold $\\tau$", fontsize=6.3,
              color=INK, ha="left", va="bottom", zorder=8)
-    axs.text(5.5, tau + 0.058, "commit as generated", fontsize=5.0,
-             style="italic", color=BLUE, alpha=0.85, ha="center",
-             va="center", zorder=8)
-    axs.text(5.2, tau - w / 2, "defer band ($\\pm$ uncertain)", fontsize=4.8,
+    axs.text(5.2, tau - w / 2, "uncertain band", fontsize=6.0,
              style="italic", color=DORANGE, alpha=0.95, ha="center",
              va="center", zorder=8)
 
@@ -410,15 +426,13 @@ def chart_row(fig, mv_bottom):
     CH_IN = W_IN * 9 / 16                       # chip height (16:9)
     TAG_IN, SUB_IN = 0.082, 0.078              # measured text-line heights
     GCT_IN, GTS_IN, GBLK_IN = 0.028, 0.014, 0.058
+    SUB_IN = GTS_IN = 0.0                      # no subtitle line
     block_in = CH_IN + GCT_IN + TAG_IN + GTS_IN + SUB_IN
     stack_in = 3 * block_in + 2 * GBLK_IN
     blocks = [
-        ("gen", 1, BLUE, "$\\bf{Exit\\ early\\!:}$ generated",
-         "GOP 2 $\\cdot$ CPU only", (bx + 0.42, by + 0.03)),
-        ("unc", 7, DORANGE, "$\\bf{Defer\\!:}$ GPU reasoning",
-         "pixel CNN / VLM $\\cdot$ ${\\sim}15\\%$", (T + 0.14, u[-1])),
-        ("real", 3, GREEN, "$\\bf{Commit\\!:}$ real",
-         "stream end $\\cdot$ CPU only", (7 + 0.14, r[-1])),
+        ("gen", 1, BLUE, "generated at GOP 2", None, (bx + 0.42, by + 0.03)),
+        ("unc", 7, DORANGE, "uncertain: to GPU", None, (T + 0.14, u[-1])),
+        ("real", 3, GREEN, "real at clip end", None, (7 + 0.14, r[-1])),
     ]
 
     def d2ix(xd):
@@ -445,22 +459,20 @@ def chart_row(fig, mv_bottom):
         ov.plot([d2ix(exd), CARD_X - W_IN / 2 - 0.05], [d2iy(eyd), end_y],
                 color=GRAY, lw=0.5, alpha=0.55, zorder=11)
         ty = fcy - CH_IN / 2 - GCT_IN - TAG_IN / 2
-        ov.text(CARD_X, ty, tag, fontsize=5.1, color=col, va="center",
-                ha="center", zorder=13.5)
+        ov.text(CARD_X, ty, tag, fontsize=6.0, color=col, va="center",
+                ha="center", fontweight="bold", zorder=13.5)
         sy = ty - TAG_IN / 2 - GTS_IN - SUB_IN / 2
-        ov.text(CARD_X, sy, sub, fontsize=4.5, color=GRAY, va="center",
-                ha="center", zorder=13.5)
         yc = sy - SUB_IN / 2 - GBLK_IN
 
     axs.set_xlim(0.55, XMAX)
     axs.set_ylim(-0.07, 1.12)
     axs.set_xticks([1, 2, 4, 6, 8])
     axs.set_yticks([0, 0.5, 1.0])
-    axs.set_xlabel("stream time (GOPs)", fontsize=5.8, labelpad=1.5)
+    axs.set_xlabel("stream time (GOPs)", fontsize=6.5, labelpad=1.5)
     # centre the x-label under the DATA span, not the axes+lane
     axs.xaxis.set_label_coords((4.5 - 0.55) / (11.3 - 0.55), -0.115)
-    axs.set_ylabel("running score $M_t$", fontsize=5.8, labelpad=1.5)
-    axs.tick_params(labelsize=5.3, length=2, pad=1.5, color=GRAY)
+    axs.set_ylabel("running max $M_t$", fontsize=6.5, labelpad=1.5)
+    axs.tick_params(labelsize=6.0, length=2, pad=1.5, color=GRAY)
     for sp in ("top", "right"):
         axs.spines[sp].set_visible(False)
     for sp in ("left", "bottom"):
@@ -474,13 +486,13 @@ def chart_row(fig, mv_bottom):
     fig.add_artist(Line2D([TX(x0, ly)[0], TX(x0 + 0.17, ly)[0]],
                           [TX(x0, ly)[1]] * 2, transform=fig.transFigure,
                           color=INK, lw=2.0, solid_capstyle="round"))
-    fig.text(*TX(x0 + 0.215, ly), "running max $M_t$", fontsize=5.2,
+    fig.text(*TX(x0 + 0.215, ly), "running max $M_t$", fontsize=6.3,
              color=INK, va="center", ha="left")
     x1 = LC + 0.10
     fig.add_artist(Line2D([TX(x1, ly)[0], TX(x1 + 0.17, ly)[0]],
                           [TX(x1, ly)[1]] * 2, transform=fig.transFigure,
                           color=INK, lw=1.2, ls=(0, (2.4, 1.5)), alpha=0.85))
-    fig.text(*TX(x1 + 0.215, ly), "per-GOP score $s_t$", fontsize=5.2,
+    fig.text(*TX(x1 + 0.215, ly), "per-GOP score $s_t$", fontsize=6.3,
              color=GRAY, va="center", ha="left")
 
 

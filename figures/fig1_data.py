@@ -11,7 +11,7 @@ generator::video_id, matching the score tables). Writes, per clip, into the shar
 and an index CSV to $OUT.
 
 Run as a single slurmboard task:
-    python Code/streamdet/fig1_data.py --manifest <cell.csv> --out $OUT
+    python figures/fig1_data.py --manifest <cell.csv> --out $OUT
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import numpy as np
 import streamdet  # noqa: F401
 
 
-def extract(path, out_dir, role, n_gops=4, gop_len=16, jpg_h=270):
+def extract(path, out_dir, role, n_gops=8, gop_len=16, jpg_h=270):
     import av
     container = av.open(str(path))
     stream = container.streams.video[0]
