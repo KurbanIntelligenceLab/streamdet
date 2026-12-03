@@ -7,8 +7,12 @@ under exactly the protocol of every other stage: per-fold OOD scores on
 test + calib, giving both an AUC and a gate decision accuracy at alpha=0.05.
 
 Run (CPU, single task) after the restrav feature job:
-    python Code/streamdet/restrav_readout.py \
-        --features 'results/restrav-feat/sh_*.csv' --out $OUT
+    python -m streamdet.scoring.restrav_readout \
+        --features 'results/restrav-feat/sh_*.csv' --manifest <cell.csv> \
+        --order-from 'results/gopfeat-27k/sh_*.csv' --out $OUT
+With --order-from (+ --manifest) the split is the identical LOGO split of
+streaming_scores --order-from, so ReStraV, codec and pixel share one clip
+table. Generated clips are keyed generator::video_id (see streaming_scores).
 Output CSV: video_id, generator, label, is_real, split(calib|test),
 held_generator, score  (clip-level; no gop_idx: ReStraV is offline).
 """
@@ -21,7 +25,9 @@ import pandas as pd
 
 import streamdet  # noqa: F401
 from streamdet.scoring.e1_readout import read_table
-from streamdet.scoring.streaming_scores import logo_splits, build_readout
+from streamdet.scoring.streaming_scores import (
+    SEED, add_uid_arg, build_readout, logo_splits, make_uid, reference_clips,
+    split_digest)
 
 FEATS = [f"f{i}" for i in range(21)]
 
@@ -31,14 +37,41 @@ def main(argv=None):
     ap.add_argument("--features", required=True,
                     help="glob of restrav feature shards")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--seed", type=int, default=SEED,
+                    help="LOGO split seed (default 42, the paper's)")
+    ap.add_argument("--order-from", default=None,
+                    help="feature glob of the codec run; with --manifest, gives "
+                         "the identical LOGO split as streaming_scores "
+                         "--order-from (paired cascade population)")
+    ap.add_argument("--manifest", default=None,
+                    help="full cell manifest: clips without ReStraV features "
+                         "still take part in the SPLIT (as in streaming_scores) "
+                         "but produce no score row")
+    add_uid_arg(ap)
     args = ap.parse_args(argv)
 
     df = read_table(args.features)
     df["is_real"] = df["is_real"].astype(int)
+    if args.uid_generator:
+        df = make_uid(df)
     clips = df.drop_duplicates("video_id")[
         ["video_id", "generator", "label", "is_real"]].reset_index(drop=True)
-    real_fit, real_cal, real_te, gens, gs = logo_splits(clips)
-    print(f"restrav_readout v1 clips={len(clips)} generators={gens}", flush=True)
+    if args.order_from:
+        clips = reference_clips(args.order_from, args.manifest,
+                                uid=args.uid_generator)
+        df = df[df["video_id"].isin(set(clips["video_id"]))]
+    elif args.manifest:
+        man = pd.read_csv(args.manifest)[["video_id", "generator", "label",
+                                          "is_real"]]
+        man["is_real"] = man["is_real"].astype(int)
+        if args.uid_generator:
+            man = make_uid(man)
+        extra = man[~man["video_id"].isin(set(clips["video_id"]))]
+        clips = pd.concat([clips, extra], ignore_index=True)
+    real_fit, real_cal, real_te, gens, gs = logo_splits(clips, seed=args.seed)
+    print(f"restrav_readout v2 clips={len(clips)} generators={gens} "
+          f"seed={args.seed} uid={args.uid_generator} "
+          f"digest={split_digest(real_te, gs)}", flush=True)
 
     feat = df.set_index("video_id")
     out_frames = []

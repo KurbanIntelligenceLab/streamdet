@@ -71,11 +71,15 @@ def main(argv=None):
     ap.add_argument("--gop-features", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--n-bins", type=int, default=10)
+    from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
+    add_uid_arg(ap)     # must match the keying the --scores run used
     args = ap.parse_args(argv)
 
     from streamdet.scoring.e1_readout import read_table
     sc = read_table(args.scores)
     gf = read_table(args.gop_features)
+    if args.uid_generator:
+        gf = make_uid(gf)
     motion = gf.groupby("video_id")["mean_mv_mag"].mean()      # per-clip motion
     folds = sorted(sc["held_generator"].unique())
     rng = np.random.default_rng(0)

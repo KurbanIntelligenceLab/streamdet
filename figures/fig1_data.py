@@ -4,7 +4,8 @@ the bitstream via PyAV's side-data export. Everything in the final figure is
 real data; nothing is drawn by hand.
 
 Reads figures/fig1_clips.json: {"clips": [{"video_id":..., "role":...}]}
-(mp4 paths come from the cell manifest). Writes, per clip, into the shard dir:
+(mp4 paths come from the cell manifest; generated clips are named
+generator::video_id, matching the score tables). Writes, per clip, into the shard dir:
   <role>_f<k>.jpg          frame at the start of GOP k (k = 0,1,2,3)
   <role>_mv.npz            arrays g<k>_x, g<k>_y: mean MV per 16x16 macroblock
 and an index CSV to $OUT.
@@ -86,7 +87,14 @@ def main(argv=None):
 
     spec = json.loads(Path("figures/fig1_clips.json").read_text())
     with open(args.manifest, newline="") as f:
-        paths = {r["video_id"]: r["mp4_path"] for r in csv.DictReader(f)}
+        # Key generated clips by generator::video_id, as the score tables do:
+        # GenVidBench reuses prompts, so a bare id can name videos from several
+        # generators (the preprint teaser merged two). Real ids stay bare.
+        paths = {}
+        for r in csv.DictReader(f):
+            k = (r["video_id"] if str(r["is_real"]) == "1"
+                 else f'{r["generator"]}::{r["video_id"]}')
+            paths[k] = r["mp4_path"]
     out_dir = Path(os.path.dirname(args.out))
     out_dir.mkdir(parents=True, exist_ok=True)
 

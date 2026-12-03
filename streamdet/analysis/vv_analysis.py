@@ -6,7 +6,7 @@ same way. VideoVeritas is an offline full-clip detector (16 sampled frames
 through Qwen3-VL-8B), so it contributes a single full-prefix point on the
 compute-accuracy plane, not a cascade stage.
 
-Run: python Code/streamdet/vv_analysis.py --vv results/vv-scores/merged.csv \
+Run: python -m streamdet.analysis.vv_analysis --vv results/vv-scores/merged.csv \
         --vlm 'results/vlm-scores/sh_*.csv' --out <csv>
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 import streamdet  # noqa: F401
-import streamdet_metrics as SM
+from streamdet import metrics as SM
 
 
 def bal_acc(pred, y):
@@ -31,14 +31,33 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--vv", required=True)
     ap.add_argument("--vlm", default=None,
-                    help="VLM shards; verifies the populations coincide")
+                    help="VLM shards; restricts to the clips both VLMs scored")
     ap.add_argument("--out", required=True)
+    from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
+    add_uid_arg(ap)
     args = ap.parse_args(argv)
 
-    from e1_readout import read_table
+    from streamdet.scoring.e1_readout import read_table
     vv = read_table(args.vv)
+    if args.uid_generator:
+        vv = make_uid(vv)
     vv["is_real"] = vv["is_real"].astype(int)
     vv = vv.drop_duplicates("video_id").set_index("video_id")
+
+    # Score the SAME population the Ivy-VLM arm of E4 was scored on. The
+    # VideoVeritas manifest carries a few clips beyond that subsample (and
+    # duplicate rows, dropped above), so without this the two VLM rows of
+    # Table 2 would sit on different populations and not be comparable.
+    if args.vlm:
+        vlm = read_table(args.vlm)
+        if args.uid_generator:
+            vlm = make_uid(vlm)
+        vlm = vlm.drop_duplicates("video_id")
+        both = vv.index.intersection(vlm.video_id)
+        print(f"[population] vv={len(vv)} vlm={len(vlm)} common={len(both)}; "
+              f"restricting to the common subsample", flush=True)
+        vv = vv.loc[both]
+
     y = (vv["is_real"] == 0).astype(int).to_numpy()
     s = vv["score"].to_numpy()
     pred = (vv["verdict"].astype(str).str.lower() == "fake").astype(int).to_numpy()
@@ -59,12 +78,6 @@ def main(argv=None):
           f"bal_acc={ba:.3f} boot95[{blo:.3f},{bhi:.3f}] acc@0.5={acc05:.3f} "
           f"mean_latency_s={vv.latency_s.mean():.1f} "
           f"median_latency_s={vv.latency_s.median():.1f}", flush=True)
-
-    if args.vlm:
-        vlm = read_table(args.vlm).drop_duplicates("video_id")
-        both = vv.index.intersection(vlm.video_id)
-        print(f"[population] vv={len(vv)} vlm={len(vlm)} common={len(both)}",
-              flush=True)
 
     per = (vv.assign(y=y, ok=(pred == y))
              .groupby("generator")

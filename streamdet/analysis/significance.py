@@ -29,6 +29,7 @@ from streamdet.analysis.cascade import final_scores
 from streamdet.analysis.streaming import score_matrix
 from streamdet.analysis.vlm import bal_acc, final_codec_scores
 from streamdet.scoring.e1_readout import read_table
+from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
 
 RNG = np.random.default_rng(42)
 N_BOOT = 10_000
@@ -137,8 +138,11 @@ def aucn_reconcile(csv, label):
 
 
 # ----------------------------------------------------------- subsample (E4)
-def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05):
+def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05,
+                           uid=True):
     vlm = read_table(vlm_glob)
+    if uid:     # raw VLM rows carry bare ids; the score tables are uid-keyed
+        vlm = make_uid(vlm)
     vlm["is_real"] = vlm["is_real"].astype(int)
     vlm = vlm.drop_duplicates("video_id").set_index("video_id")
     codec_final, codec_real = final_codec_scores(stage1_csv)
@@ -193,6 +197,7 @@ def main(argv=None):
     ap.add_argument("--vlm", default=None)
     ap.add_argument("--knee-width", type=float, default=0.10)
     ap.add_argument("--alpha", type=float, default=0.05)
+    add_uid_arg(ap)     # must match the keying the --stage1/--stage2 runs used
     args = ap.parse_args(argv)
 
     s1 = read_table(args.stage1)
@@ -202,7 +207,8 @@ def main(argv=None):
     cell_significance(s1, s2, args.knee_width, args.alpha,
                       tag=f"27k codec->pixel w={args.knee_width}")
     if args.vlm:
-        subsample_significance(args.vlm, args.stage1, args.stage2, args.alpha)
+        subsample_significance(args.vlm, args.stage1, args.stage2, args.alpha,
+                               uid=args.uid_generator)
 
 
 if __name__ == "__main__":

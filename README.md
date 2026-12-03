@@ -133,6 +133,23 @@ Stages are ordered; later ones consume earlier outputs from `results/<stage>/`.
 PYTHONPATH="$PWD" python -m streamdet.analysis.paper_numbers --results results
 ```
 
+The scoring stages key generated clips by `generator::video_id` by default, and the codec,
+pixel and ReStraV stages pass `--order-from 'results/gopfeat-27k/sh_*.csv'` (plus `--seed 42`,
+the default) so all three score one shared clip table and LOGO split. The analysis modules
+that join raw per-clip tables (`motionbias`, `deferral_rule`, `vlm`, `vv_analysis`,
+`significance`) apply the same keying by default. `--no-uid-generator` restores the preprint's
+bare-`video_id` keying, for reproducing the preprint numbers only.
+
+## Changes since the preprint
+
+* **Clip identity.** GenVidBench reuses prompts, so one `video_id` can name clips from several
+  generators (593 ids are shared across four generators). The preprint code keyed clips by
+  `video_id` alone, which merged distinct generated clips. Generated clips are now keyed by
+  `generator::video_id`; real clips keep their `video_id`.
+* **One shared split.** Codec, pixel and ReStraV now score one shared clip table with an
+  identical LOGO split (`--order-from`, `--seed`), so every cascade is evaluated on paired clips.
+* The corrected numbers are in the AAAI-27 camera-ready and its supplement.
+
 ## Notes and caveats
 
 * **Motion vectors and decoding.** The compressed-domain feature is the codec's motion field, and
@@ -153,19 +170,31 @@ PYTHONPATH="$PWD" python -m streamdet.analysis.paper_numbers --results results
 
 ## Citation
 
+If you use this code, please cite the AAAI-27 paper:
+
+```bibtex
+@inproceedings{cakiroglu2027detectearly,
+  title     = {Detect Early, Escalate Rarely: Anytime Detection of {AI}-Generated Video
+               from the Compressed Bitstream},
+  author    = {Mert Onur Cakiroglu and Mehmet Dalkilic and Hasan Kurban},
+  booktitle = {Proceedings of the {AAAI} Conference on Artificial Intelligence},
+  year      = {2027}
+}
+```
+
+The preprint is [arXiv:2607.19476](https://arxiv.org/abs/2607.19476):
+
 ```bibtex
 @misc{cakiroglu2026detectearly,
   title        = {Detect Early, Escalate Rarely: Anytime Detection of {AI}-Generated Video
                   from the Compressed Bitstream},
   author       = {Mert Onur Cakiroglu and Mehmet Dalkilic and Hasan Kurban},
   year         = {2026},
-  eprint       = {TODO-arxiv-id},
+  eprint       = {2607.19476},
   archivePrefix= {arXiv},
   primaryClass = {cs.CV}
 }
 ```
-
-<!-- Replace TODO-arxiv-id once the identifier is assigned, and add the abs URL. -->
 
 ## License
 

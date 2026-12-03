@@ -13,6 +13,7 @@ for name in tier0 tier1; do
   python -m streamdet.scoring.streaming_scores \
     --manifest "${VIDAUDIT_RESULTS:?set VIDAUDIT_RESULTS to the VidAudit results dir}/baseline_clip_subset.csv" \
     --gop-features 'results/gopfeat-27k/sh_*.csv' \
+    --order-from 'results/gopfeat-27k/sh_*.csv' \
     --keep-features "$KEEP" --out "$D/scores_${name}.csv"
   python -m streamdet.analysis.streaming --scores "$D/scores_${name}.csv" \
     --out-prefix "$D/${name}"

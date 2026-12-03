@@ -47,12 +47,16 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--alpha", type=float, default=0.05)
     ap.add_argument("--budgets", default="0.02,0.05,0.1,0.15,0.2,0.3")
+    from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
+    add_uid_arg(ap)     # must match the keying the --stage1/--stage2 runs used
     args = ap.parse_args(argv)
 
     from streamdet.scoring.e1_readout import read_table
     s1 = read_table(args.stage1)
     s2 = read_table(args.stage2)
     gf = read_table(args.gop_features)
+    if args.uid_generator:
+        gf = make_uid(gf)
     budgets = [float(b) for b in args.budgets.split(",")]
     folds = sorted(set(s1["held_generator"]) & set(s2["held_generator"]))
     print(f"analyze_deferral_rule v1 folds={folds} budgets={budgets}", flush=True)

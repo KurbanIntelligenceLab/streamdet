@@ -57,10 +57,14 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--alpha", type=float, default=0.05)
     ap.add_argument("--widths", default="0,0.05,0.1,0.15,0.2,0.3,0.5")
+    from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
+    add_uid_arg(ap)     # must match the keying the --stage1/--pixel runs used
     args = ap.parse_args(argv)
 
     from streamdet.scoring.e1_readout import read_table
     vlm = read_table(args.vlm)
+    if args.uid_generator:
+        vlm = make_uid(vlm)
     vlm["is_real"] = vlm["is_real"].astype(int)
     vlm = vlm.drop_duplicates("video_id").set_index("video_id")
     y_all = (vlm["is_real"] == 0).astype(int)
