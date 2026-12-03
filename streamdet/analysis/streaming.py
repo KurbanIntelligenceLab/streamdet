@@ -30,6 +30,9 @@ import pandas as pd
 import streamdet  # noqa: F401
 from streamdet import metrics as SM
 
+# Scores are probabilities in [0, 1]; a prefix with no scored GOP yet sits below all.
+NO_EVIDENCE = -1.0
+
 
 def score_matrix(df: pd.DataFrame):
     """Long (video_id, gop_idx, score) -> (M, labels, vids, T_clip).
@@ -43,11 +46,15 @@ def score_matrix(df: pd.DataFrame):
     lab = (df.drop_duplicates("video_id").set_index("video_id")
            .loc[piv.index, "is_real"] == 0).astype(int).to_numpy()
     t_clip = (~np.isnan(raw)).sum(axis=1)
-    # running max ignoring NaN, then forward-fill the frozen aggregate
+    # Running max ignoring NaN; the frozen aggregate carries forward past a clip's
+    # last GOP automatically. A clip whose first scored GOP comes later (its early
+    # chunks are unscorable) has no evidence yet at those prefixes (Algorithm 1's
+    # M_0 = -inf). Encode that as NO_EVIDENCE, below every score, so it ranks lowest
+    # and never fires. (The preprint left it NaN, which roc_auc ranked highest and
+    # np.quantile propagated.)
     M = np.where(np.isnan(raw), -np.inf, raw)
     M = np.maximum.accumulate(M, axis=1)
-    M[np.isinf(M)] = np.nan  # leading NaN (shouldn't happen: gop 0 always scored)
-    M = pd.DataFrame(M).ffill(axis=1).to_numpy()
+    M[np.isinf(M)] = NO_EVIDENCE
     return M, lab, piv.index.to_numpy(), t_clip
 
 

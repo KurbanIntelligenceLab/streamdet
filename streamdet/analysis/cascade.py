@@ -31,7 +31,10 @@ from streamdet.analysis.streaming import score_matrix
 
 
 def final_scores(df: pd.DataFrame):
-    """Per-clip final running-max score + label, index video_id."""
+    """Per-clip final running-max score + label, index video_id.
+    A clip-level scorer (e.g. ReStraV, no gop_idx column) is one chunk."""
+    if "gop_idx" not in df.columns:
+        df = df.assign(gop_idx=0)
     M, y, vids, t_clip = score_matrix(df)
     return pd.DataFrame({"video_id": vids, "label": y, "m_final": M[:, -1],
                          "t_clip": t_clip}).set_index("video_id")
