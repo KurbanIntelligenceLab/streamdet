@@ -41,13 +41,10 @@ pixel model or a vision-language model (VLM) on a GPU.
 
 <br>
 
-<table align="center">
-  <tr>
-    <td align="center" width="33%"><h2>0.85</h2>AUC from the first GOP alone</td>
-    <td align="center" width="33%"><h2>10<sup>5</sup>&times;</h2>less compute per GOP than a pixel model, at the same first-GOP AUC</td>
-    <td align="center" width="33%"><h2>16%</h2>of clips reach a GPU, matching pixel-model accuracy at 7&times; less compute</td>
-  </tr>
-</table>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.png">
+  <img alt="Key results: 0.85 AUC from the first group of pictures; five orders of magnitude less compute per GOP than a pixel model; 16% of clips reach a GPU at pixel-model accuracy" src="docs/assets/stats-light.png" width="100%">
+</picture>
 
 ## How it works
 
