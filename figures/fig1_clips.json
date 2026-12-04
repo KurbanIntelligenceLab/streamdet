@@ -101,6 +101,90 @@
    ]
   },
   {
+   "video_id": "cogvideo::08698___a field with trees in the background",
+   "role": "gen9",
+   "scores": [
+    0.987,
+    0.9878
+   ],
+   "running_max": [
+    0.987,
+    0.9878
+   ]
+  },
+  {
+   "video_id": "cogvideo::03254___a group of red fish swimming in an aquarium",
+   "role": "gen10",
+   "scores": [
+    0.9764,
+    0.9824
+   ],
+   "running_max": [
+    0.9764,
+    0.9824
+   ]
+  },
+  {
+   "video_id": "cogvideo::01885___a close up of a large green plant",
+   "role": "gen11",
+   "scores": [
+    0.9796,
+    0.9777
+   ],
+   "running_max": [
+    0.9796,
+    0.9796
+   ]
+  },
+  {
+   "video_id": "cogvideo::05833___a bird sitting on a branch in a tree",
+   "role": "gen12",
+   "scores": [
+    0.9689,
+    0.9776
+   ],
+   "running_max": [
+    0.9689,
+    0.9776
+   ]
+  },
+  {
+   "video_id": "cogvideo::10358___a bunch of pink flowers on a tree",
+   "role": "gen13",
+   "scores": [
+    0.9293,
+    0.9762
+   ],
+   "running_max": [
+    0.9293,
+    0.9762
+   ]
+  },
+  {
+   "video_id": "cogvideo::06612___a bird is sitting on a tree branch",
+   "role": "gen14",
+   "scores": [
+    0.9419,
+    0.9758
+   ],
+   "running_max": [
+    0.9419,
+    0.9758
+   ]
+  },
+  {
+   "video_id": "cogvideo::03605___a fish in a tank with a plant in it",
+   "role": "gen15",
+   "scores": [
+    0.9267,
+    0.9687
+   ],
+   "running_max": [
+    0.9267,
+    0.9687
+   ]
+  },
+  {
    "video_id": "-0T8xWzJ_IY-Scene-008",
    "role": "real4",
    "scores": [

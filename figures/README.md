@@ -13,4 +13,7 @@ Everything in the paper's Figure 1 is real data. These scripts reproduce it, fro
 3. `fig1_portrait.py` composes the single-column teaser: frame strips, the generated-vs-real
    motion-vector pair (both panels drawn with one rule: the mean vector per grid cell, length
    proportional to displacement, clipped at 1.6 cells), and the running-score chart with the
-   threshold and deferral band.
+   threshold and deferral band. The chart's y axis plots each score at -log10(1 - M), with ticks
+   in score units, so the step over the threshold is legible; the values are unchanged.
+   `FIG1_STRETCH=0` draws a linear axis, `FIG1_GEN=<role>` picks another exemplar from the spec,
+   and `FIG1_OUT=<path>` writes somewhere other than `figures/fig1_teaser`.

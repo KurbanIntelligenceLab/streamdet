@@ -4,8 +4,7 @@ the bitstream via PyAV's side-data export. Everything in the final figure is
 real data; nothing is drawn by hand.
 
 Reads figures/fig1_clips.json: {"clips": [{"video_id":..., "role":...}]}
-(mp4 paths come from the cell manifest; generated clips are named
-generator::video_id, matching the score tables). Writes, per clip, into the shard dir:
+(mp4 paths come from the cell manifest). Writes, per clip, into the shard dir:
   <role>_f<k>.jpg          frame at the start of GOP k (k = 0,1,2,3)
   <role>_mv.npz            arrays g<k>_x, g<k>_y: mean MV per 16x16 macroblock
 and an index CSV to $OUT.
@@ -83,17 +82,22 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--spec", nargs="+", default=["figures/fig1_clips.json"],
+                    help="clip specs to extract; roles are deduplicated across them")
     args = ap.parse_args(argv)
 
-    spec = json.loads(Path("figures/fig1_clips.json").read_text())
+    seen, merged = set(), []
+    for sp in args.spec:
+        for c in json.loads(Path(sp).read_text())["clips"]:
+            if c["role"] not in seen:
+                seen.add(c["role"]); merged.append(c)
+    spec = {"clips": merged}
     with open(args.manifest, newline="") as f:
-        # Key generated clips by generator::video_id, as the score tables do:
-        # GenVidBench reuses prompts, so a bare id can name videos from several
-        # generators (the preprint teaser merged two). Real ids stay bare.
+        # Key generated clips by generator::video_id: GenVidBench reuses prompts, so a bare
+        # id can name videos from several generators (the submitted teaser merged two).
         paths = {}
         for r in csv.DictReader(f):
-            k = (r["video_id"] if str(r["is_real"]) == "1"
-                 else f'{r["generator"]}::{r["video_id"]}')
+            k = r["video_id"] if str(r["is_real"]) == "1" else f'{r["generator"]}::{r["video_id"]}'
             paths[k] = r["mp4_path"]
     out_dir = Path(os.path.dirname(args.out))
     out_dir.mkdir(parents=True, exist_ok=True)

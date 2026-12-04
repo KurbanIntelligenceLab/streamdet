@@ -10,6 +10,7 @@ Camera-ready: serif text, no subtitles, short labels (the caption carries the de
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import matplotlib
@@ -30,14 +31,23 @@ PGREEN = "#E4F4EF"
 VERM = "#D55E00"
 
 DATA = Path("results/fig1-data")
-SPEC = json.loads(Path("figures/fig1_clips.json").read_text())
-OUT_PDF = Path("figures/fig1_teaser.pdf")
-OUT_PNG = Path("figures/fig1_teaser.png")
+# FIG1_SPEC / FIG1_GEN / FIG1_OUT render a variant (e.g. a pika-fold candidate) without touching
+# the paper figure; unset, they give the camera-ready teaser.
+SPEC = json.loads(Path(os.environ.get("FIG1_SPEC", "figures/fig1_clips.json")).read_text())
+_out = os.environ.get("FIG1_OUT", "figures/fig1_teaser")
+OUT_PDF = Path(_out + ".pdf")
+OUT_PNG = Path(_out + ".png")
 
 # image/MV file prefix per role, and the role key in fig1_clips.json. Generated clips are
 # uid-keyed (generator::video_id). The figure shows gen6 (a bridge over a lake): a water/sky scene
 # like the real and uncertain clips that survives the wide strip crop.
-GEN_KEY = "gen6"
+GEN_KEY = os.environ.get("FIG1_GEN", "gen14")
+MV_GOP = int(os.environ.get("FIG1_MVGOP", "1"))   # GOP index for the generated motion panel
+CALLOUT = os.environ.get("FIG1_CALLOUT", "1") == "1"   # label the generated crossing with its values
+MARK = os.environ.get("FIG1_MARK", "ping")   # alarm marker: bullseye | ping | ring | burst
+GEN_FY = float(os.environ.get("FIG1_GENY", "0.38"))   # vertical crop anchor for the generated clip (0 top, 0.5 centre)
+GEN_FY_MV = float(os.environ.get("FIG1_GENY_MV", "0.40"))   # same, for the larger motion panel
+STRETCH = os.environ.get("FIG1_STRETCH", "1") == "1"   # y axis -log10(1 - M): widens the top, values unchanged
 ROLE_FILE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
 SPEC_ROLE = {"gen": GEN_KEY, "real": "real4", "unc": "unc1"}
 ROLE_LABEL = {"gen": "generated", "real": "real", "unc": "uncertain"}
@@ -56,8 +66,60 @@ plt.rcParams.update({
 })
 
 LEFT, RIGHT = 0.10, 3.22
-CELL_H = 0.26
+CELL_H = 0.31
+LANE_GAP = 0.035
 
+
+
+def draw_alarm_marker(ax, x, y):
+    """The gate-firing marker at the generated crossing, drawn on an inch overlay so circles stay
+    round. 'bullseye' is the submitted design; the others are lighter alternatives."""
+    from matplotlib.patches import Circle
+    if MARK == "bullseye":
+        ax.add_patch(Circle((x, y), 0.066, facecolor=BLUE, alpha=0.12, edgecolor="none", zorder=7.5))
+        ax.add_patch(Circle((x, y), 0.046, facecolor="white", edgecolor=BLUE, linewidth=1.6,
+                            zorder=7.7))
+        ax.add_patch(Circle((x, y), 0.018, facecolor=BLUE, edgecolor="none", zorder=7.9))
+    elif MARK == "ping":
+        for r, a in ((0.060, 0.30), (0.042, 0.60)):
+            ax.add_patch(Circle((x, y), r, facecolor="none", edgecolor=BLUE, linewidth=0.7,
+                                alpha=a, zorder=7.5))
+        ax.add_patch(Circle((x, y), 0.022, facecolor=BLUE, edgecolor="white", linewidth=0.9,
+                            zorder=7.9))
+    elif MARK == "ring":
+        ax.add_patch(Circle((x, y), 0.040, facecolor="white", edgecolor=BLUE, linewidth=1.1,
+                            zorder=7.6))
+        ax.add_patch(Circle((x, y), 0.020, facecolor=BLUE, edgecolor="none", zorder=7.9))
+    elif MARK == "burst":
+        for k in range(8):
+            t = k * np.pi / 4 + np.pi / 8
+            ax.plot([x + 0.034 * np.cos(t), x + 0.054 * np.cos(t)],
+                    [y + 0.034 * np.sin(t), y + 0.054 * np.sin(t)], color=BLUE, lw=0.9,
+                    solid_capstyle="round", zorder=7.6)
+        ax.add_patch(Circle((x, y), 0.022, facecolor=BLUE, edgecolor="white", linewidth=0.9,
+                            zorder=7.9))
+
+
+def frame_chip(ax, text, color, frame_lw, where="inside"):
+    """A rounded label chip whose box sits flush with the frame's OUTER left edge: inside the
+    top-left corner, or hanging just below the bottom edge. Placed in points, so the chip's
+    padding never pushes it past the frame."""
+    from matplotlib.transforms import ScaledTranslation
+    PAD_PT = 0.25 * 6.0                   # boxstyle pad (fraction of the 6 pt font), in points
+    half = frame_lw / 2.0                 # a spine straddles the axes edge
+    dx = PAD_PT - half
+    if where == "inside":
+        y, dy = 1.0, -(PAD_PT - half)     # box top on the frame's outer top edge
+    else:
+        y, dy = 0.0, -(PAD_PT + half) + 0.3   # box top tucked 0.3 pt under the outer bottom edge (no seam)
+    tr = ax.transAxes + ScaledTranslation(dx / 72, dy / 72, ax.figure.dpi_scale_trans)
+    t = ax.text(0.0, y, text, transform=tr, ha="left", va="top", clip_on=False, fontsize=6.0,
+            fontweight="bold", color="white", zorder=5,
+            bbox=dict(boxstyle="square,pad=0.25", fc=color, ec="none"))
+    t.get_bbox_patch().set_snap(False)    # spines are unsnapped too, so both rasterize alike
+    for sp in ax.spines.values():          # the frame sits above the image and any arrow
+        sp.set_snap(False)
+        sp.set_zorder(6)
 
 def IN(x, y, w, h):
     return [x / FIG_W, y / FIG_H, w / FIG_W, h / FIG_H]
@@ -83,26 +145,27 @@ def raw(role):
     raise KeyError(role)
 
 
-def crop_to(img, aspect):
+def crop_to(img, aspect, fy=0.5):
+    """Crop to aspect: centred horizontally; vertically at fy (0 top, 0.5 centre, 1 bottom)."""
     h, w = img.shape[:2]
     tw = int(h * aspect)
     if w >= tw:
         x0 = (w - tw) // 2
         return img[:, x0:x0 + tw]
     th = int(w / aspect)
-    y0 = (h - th) // 2
+    y0 = int(round(fy * (h - th)))
     return img[y0:y0 + th]
 
 
-def mv_crop(gx, gy, aspect):
-    """Crop the macroblock grid exactly as crop_to crops the frame (centre, to aspect)."""
+def mv_crop(gx, gy, aspect, fy=0.5):
+    """Crop the macroblock grid as crop_to crops the frame (same aspect and anchor)."""
     gh, gw = gx.shape
     tw = int(gh * aspect)
     if gw >= tw:
         c0 = (gw - tw) // 2
         return gx[:, c0:c0 + tw], gy[:, c0:c0 + tw]
     th = max(1, int(round(gw / aspect)))
-    r0 = (gh - th) // 2
+    r0 = int(round(fy * (gh - th)))
     return gx[r0:r0 + th], gy[r0:r0 + th]
 
 
@@ -111,13 +174,13 @@ MV_GAIN = 4.0      # drawn length, in grid cells, per macroblock (16 px) of disp
 MV_CAP = 1.6       # longest drawn arrow, in grid cells (longer vectors are clipped)
 
 
-def quiver_panel(ax, frame_path, npz_path, gop_key, aspect):
+def quiver_panel(ax, frame_path, npz_path, gop_key, aspect, fy=0.5):
     """Every panel uses the same rule: the mean motion vector of each grid cell, drawn
     with length proportional to its displacement in macroblocks, clipped at MV_CAP."""
-    img = crop_to(mpimg.imread(frame_path), aspect)
+    img = crop_to(mpimg.imread(frame_path), aspect, fy)
     ax.imshow(img, interpolation="lanczos", alpha=0.94)
     mv = np.load(npz_path)
-    gx, gy = mv_crop(mv[f"{gop_key}_x"], mv[f"{gop_key}_y"], aspect)
+    gx, gy = mv_crop(mv[f"{gop_key}_x"], mv[f"{gop_key}_y"], aspect, fy)
     gh, gw = gx.shape
     H, W = img.shape[:2]
     rows = MV_ROWS
@@ -234,17 +297,19 @@ def strip_row(fig):
     section_header(fig, 3.735, "1", "Video arrives one GOP at a time")
     n, gapx = 4, 0.045
     cell_w = (RIGHT - LEFT - (n - 1) * gapx) / n
-    lane_tops = {"gen": 3.575, "real": 3.280, "unc": 2.985}
+    lane_tops = {r: 3.575 - i * (CELL_H + LANE_GAP) for i, r in enumerate(("gen", "real", "unc"))}
     aspect = cell_w / CELL_H
     for role, ytop in lane_tops.items():
         y0 = ytop - CELL_H
         pref = ROLE_FILE[role]
-        slots = [0, 1] if role == "gen" else [0, 1, 2, 3]
+        n_gen = min(len(traj("gen")), 4)          # a short generated clip ends early
+        slots = list(range(n_gen)) if role == "gen" else [0, 1, 2, 3]
         for k in slots:
             ax = fig.add_axes(IN(LEFT + k * (cell_w + gapx), y0, cell_w,
                                  CELL_H))
             ax.set_zorder(1)   # above the registration-stem background layer
-            ax.imshow(crop_to(mpimg.imread(DATA / f"{pref}_f{k}.jpg"), aspect),
+            ax.imshow(crop_to(mpimg.imread(DATA / f"{pref}_f{k}.jpg"), aspect,
+                              GEN_FY if role == "gen" else 0.5),
                       aspect="auto", interpolation="lanczos")
             ax.set_xticks([])
             ax.set_yticks([])
@@ -252,14 +317,10 @@ def strip_row(fig):
                 s.set_edgecolor(ROLE_COLOR[role])
                 s.set_linewidth(0.9)
             if k == 0:
-                ax.text(0.05, 0.80, ROLE_LABEL[role],
-                        transform=ax.transAxes, fontsize=6.0,
-                        fontweight="bold", color="white",
-                        bbox=dict(boxstyle="round,pad=0.25",
-                                  fc=ROLE_COLOR[role], ec="none"), zorder=5)
-        if role == "gen":
-            ax = fig.add_axes(IN(LEFT + 2 * (cell_w + gapx), y0,
-                                 2 * cell_w + gapx, CELL_H))
+                frame_chip(ax, ROLE_LABEL[role], ROLE_COLOR[role], 0.9, "inside")
+        if role == "gen" and n_gen < 4:
+            ax = fig.add_axes(IN(LEFT + n_gen * (cell_w + gapx), y0,
+                                 (4 - n_gen) * cell_w + (3 - n_gen) * gapx, CELL_H))
             ax.set_zorder(1)
             ax.set_facecolor("#F4F5F7")
             ax.set_xticks([])
@@ -316,30 +377,29 @@ def strip_row(fig):
 def mv_row(fig, top):
     hy = top - 0.105
     section_header(fig, hy, "2", "The bitstream already holds the motion")
-    p_h, gapx = 0.37, 0.10
-    p_w = (RIGHT - LEFT - gapx) / 2
+    # taller panels; the square generated clip gets a narrower panel than the 16:9 real one
+    p_h, gapx = 0.52, 0.10
+    pw_g = (RIGHT - LEFT - gapx) * 0.43
+    pw_r = (RIGHT - LEFT - gapx) - pw_g
     y0 = hy - 0.135 - p_h          # no subtitle line
-    aspect = p_w / p_h
-    axg = fig.add_axes(IN(LEFT, y0, p_w, p_h))
-    quiver_panel(axg, DATA / f"{ROLE_FILE['gen']}_f1.jpg", DATA / f"{ROLE_FILE['gen']}_mv.npz", "g1", aspect)
+    aspect = pw_g / p_h
+    axg = fig.add_axes(IN(LEFT, y0, pw_g, p_h))
+    mg = MV_GOP                                   # which GOP's motion field panel 2 shows
+    quiver_panel(axg, DATA / f"{ROLE_FILE['gen']}_f{mg}.jpg", DATA / f"{ROLE_FILE['gen']}_mv.npz",
+                 f"g{mg}", aspect, GEN_FY_MV)
     for s in axg.spines.values():
         s.set_edgecolor(BLUE)
         s.set_linewidth(1.0)
-    axg.text(0.04, 0.86, "generated: erratic motion",
-             transform=axg.transAxes, fontsize=6.0, fontweight="bold",
-             color="white",
-             bbox=dict(boxstyle="round,pad=0.25", fc=BLUE, ec="none"),
-             zorder=5)
-    axr = fig.add_axes(IN(LEFT + p_w + gapx, y0, p_w, p_h))
+    # panel tags hang just below each panel, so they never cover the subject
+    frame_chip(axg, "generated: erratic motion", BLUE, 1.0, "below")
+    aspect = pw_r / p_h
+    axr = fig.add_axes(IN(LEFT + pw_g + gapx, y0, pw_r, p_h))
     quiver_panel(axr, DATA / "real4_f1.jpg", DATA / "real4_mv.npz", "g1",
                  aspect)
     for s in axr.spines.values():
         s.set_edgecolor(GREEN)
         s.set_linewidth(1.0)
-    axr.text(0.04, 0.86, "real: smooth motion", transform=axr.transAxes,
-             fontsize=6.0, fontweight="bold", color="white",
-             bbox=dict(boxstyle="round,pad=0.25", fc=GREEN, ec="none"),
-             zorder=5)
+    frame_chip(axr, "real: smooth motion", GREEN, 1.0, "below")
     return y0
 
 
@@ -349,7 +409,7 @@ def chart_row(fig, mv_bottom):
     from matplotlib.lines import Line2D
     from matplotlib.offsetbox import AnnotationBbox, OffsetImage
     tau, w = float(SPEC["tau"]), float(SPEC["width"])
-    hy = mv_bottom - 0.150
+    hy = mv_bottom - 0.235          # leaves room for the panel-2 tags hanging below
     section_header(fig, hy, "3", "One score, three outcomes", left=True)
 
     # legend strip: line-style key lives BELOW the graph, centred under the
@@ -357,22 +417,36 @@ def chart_row(fig, mv_bottom):
     ch_top = hy - 0.150            # no subtitle line
     ch_bot = 0.420     # plot sits low; cards are decoupled onto the overlay
     YLO, YHI = -0.07, 1.12          # chart data y-range (also the card frame)
+    if STRETCH:
+        # plot every score at -log10(1 - v): the same measured values, with the axis widened near 1
+        # so a crossing of tau from just below reads at a glance (ticks keep the original values)
+        def Y(v):
+            return -np.log10(1.0 - np.minimum(np.asarray(v, dtype=float), 0.9999))
+        YLO, YHI = float(Y(YLO)), 1.90
+    else:
+        def Y(v):
+            return np.asarray(v, dtype=float)
+    K = (YHI - YLO) / 1.19          # text offsets below are in linear-axis units; scale them
     axs = fig.add_axes(IN(0.38, ch_bot, RIGHT - 0.38, ch_top - ch_bot))
     T = 8
     XMAX = 11.3     # data ends at 8; 8.45-11.3 is the annotation lane
     LANE = 10.0     # lane centerline
 
     # zones: commit-generated above the gate, defer band under it
-    axs.fill_between([0.55, 8.45], tau, 1.12, color=PBLUE, alpha=0.65,
+    axs.fill_between([0.55, 8.45], Y(tau), YHI, color=PBLUE, alpha=0.65,
                      zorder=0, lw=0)
-    axs.fill_between([0.55, 8.45], tau - w, tau, color=PORANGE, alpha=0.8,
+    axs.fill_between([0.55, 8.45], Y(tau - w), Y(tau), color=PORANGE, alpha=0.8,
                      zorder=0, lw=0)
-    axs.plot([0.55, 8.45], [tau, tau], color=INK, ls=(0, (5, 2.4)),
+    axs.plot([0.55, 8.45], [Y(tau), Y(tau)], color=INK, ls=(0, (5, 2.4)),
              lw=1.0, zorder=2, clip_on=False)
-    axs.text(0.72, tau + 0.05, "threshold $\\tau$", fontsize=6.3,
-             color=INK, ha="left", va="bottom", zorder=8)
-    axs.text(5.2, tau - w / 2, "uncertain band", fontsize=6.0,
-             style="italic", color=DORANGE, alpha=0.95, ha="center",
+    if CALLOUT:   # the callout occupies the left; label the threshold at its right end
+        axs.text(8.42, Y(tau) + 0.05 * K, "threshold $\\tau$", fontsize=6.3,
+                 color=INK, ha="right", va="bottom", zorder=8)
+    else:
+        axs.text(0.72, Y(tau) + 0.05 * K, "threshold $\\tau$", fontsize=6.3,
+                 color=INK, ha="left", va="bottom", zorder=8)
+    axs.text(8.42 if CALLOUT else 5.2, (Y(tau) + Y(tau - w)) / 2, "uncertain band", fontsize=6.0,
+             style="italic", color=DORANGE, alpha=0.95, ha="right" if CALLOUT else "center",
              va="center", zorder=8)
 
     glow = [pe.Stroke(linewidth=2.5, foreground="white"), pe.Normal()]
@@ -383,19 +457,20 @@ def chart_row(fig, mv_bottom):
         n = min(len(s_raw), len(m), T) if upto is None else upto
         t = np.arange(1, n + 1)
         # the raw per-GOP signal: dashed trace beneath the envelope
-        axs.plot(t, s_raw[:n], color=color, lw=1.25, ls=(0, (2.4, 1.5)),
+        axs.plot(t, Y(s_raw[:n]), color=color, lw=1.25, ls=(0, (2.4, 1.5)),
                  alpha=0.62, marker="o", ms=1.9, mfc="white", mew=0.6,
                  zorder=z, clip_on=False)
         # the running-max envelope: a true staircase riding the signal
-        axs.plot(t, m[:n], color=color, lw=1.5, zorder=z + 1,
+        axs.plot(t, Y(m[:n]), color=color, lw=1.5, zorder=z + 1,
                  drawstyle="steps-post", path_effects=glow, clip_on=False,
                  solid_capstyle="round")
-        axs.plot(t, m[:n], color=color, lw=0, marker="o", ms=2.0,
+        axs.plot(t, Y(m[:n]), color=color, lw=0, marker="o", ms=2.0,
                  zorder=z + 1, clip_on=False)
         return m, n
 
     g = traj("gen")
-    cross = int(np.argmax(g >= tau)) + 1
+    flagged = bool(g.max() >= tau)            # False: the generated clip ends below tau
+    cross = int(np.argmax(g >= tau)) + 1 if flagged else len(g)
     series("gen", BLUE, upto=cross, z=5)
     u, _ = series("unc", DORANGE)
     r, _ = series("real", GREEN)
@@ -408,13 +483,21 @@ def chart_row(fig, mv_bottom):
     bx, by = cross, g[cross - 1]
     ovg = _overlay(fig)
     ix = 0.38 + (bx - 0.55) / (XMAX - 0.55) * (RIGHT - 0.38)
-    iy = ch_bot + (by - YLO) / (YHI - YLO) * (ch_top - ch_bot)
-    ovg.add_patch(Circle((ix, iy), 0.066, facecolor=BLUE, alpha=0.12,
-                         edgecolor="none", zorder=7.5))
-    ovg.add_patch(Circle((ix, iy), 0.046, facecolor="white", edgecolor=BLUE,
-                         linewidth=1.6, zorder=7.7))
-    ovg.add_patch(Circle((ix, iy), 0.018, facecolor=BLUE, edgecolor="none",
-                         zorder=7.9))
+    iy = ch_bot + (Y(by) - YLO) / (YHI - YLO) * (ch_top - ch_bot)
+    if flagged:
+        draw_alarm_marker(ovg, ix, iy)
+
+    # callout: state the crossing with its values in the free space above tau, and mark the
+    # decision time with a faint guide, so the early alarm reads at a glance
+    if CALLOUT and flagged:
+        val = g[cross - 1]
+        axs.plot([cross, cross], [YLO + 0.07 * K, Y(val)], color=BLUE, lw=0.7, ls=(0, (1.2, 1.6)),
+                 alpha=0.75, zorder=1.5)
+        lab = axs.text(cross + 0.30, Y(val), f"alarm: $M_{{{cross}}} = {val:.2f} \\geq \\tau = {tau:.2f}$",
+                       fontsize=6.2, color=BLUE, fontweight="bold", ha="left", va="center", zorder=8)
+        axs.set_xlim(0.55, XMAX); axs.set_ylim(YLO, YHI)       # fix the transform before measuring
+        bb = lab.get_window_extent(fig.canvas.get_renderer())
+        lab_end = axs.transData.inverted().transform((bb.x1, bb.y0))[0]
 
     # OUTCOME CARDS: a fixed right-hand column drawn on the INCH overlay,
     # DECOUPLED from the plot -- so the chart can sit low (no white gap below)
@@ -422,17 +505,18 @@ def chart_row(fig, mv_bottom):
     from matplotlib.patches import Rectangle
     ov = _overlay(fig)
     CARD_X = 2.90                              # column centre, inches
-    W_IN = 0.52                                # chip width on paper (inches)
+    W_IN = 0.46                                # chip width on paper (inches)
     CH_IN = W_IN * 9 / 16                       # chip height (16:9)
     TAG_IN, SUB_IN = 0.082, 0.078              # measured text-line heights
-    GCT_IN, GTS_IN, GBLK_IN = 0.028, 0.014, 0.058
+    GCT_IN, GTS_IN, GBLK_IN = 0.026, 0.014, 0.040
     SUB_IN = GTS_IN = 0.0                      # no subtitle line
     block_in = CH_IN + GCT_IN + TAG_IN + GTS_IN + SUB_IN
     stack_in = 3 * block_in + 2 * GBLK_IN
     blocks = [
-        ("gen", 1, BLUE, "generated at GOP 2", None, (bx + 0.42, by + 0.03)),
-        ("unc", 7, DORANGE, "uncertain: to GPU", None, (T + 0.14, u[-1])),
-        ("real", 3, GREEN, "real at clip end", None, (7 + 0.14, r[-1])),
+        ("gen", 1, BLUE, (f"generated at GOP {cross}" if flagged else "generated: to GPU"), None,
+         (lab_end + 0.12, Y(by)) if (CALLOUT and flagged) else (bx + 0.42, Y(by) + 0.03 * K)),
+        ("unc", 7, DORANGE, "uncertain: to GPU", None, (T + 0.14, Y(u[-1]))),
+        ("real", 3, GREEN, "real at clip end", None, (7 + 0.14, Y(r[-1]))),
     ]
 
     def d2ix(xd):
@@ -441,12 +525,12 @@ def chart_row(fig, mv_bottom):
     def d2iy(yd):
         return ch_bot + (yd - YLO) / (YHI - YLO) * (ch_top - ch_bot)
 
-    yc = (ch_top + ch_bot) / 2 + stack_in / 2 + 0.035   # centre on the plot,
+    yc = (ch_top + ch_bot) / 2 + stack_in / 2 + 0.010   # centre on the plot,
     #                                                   nudged up for edge room
     for role, fidx, col, tag, sub, (exd, eyd) in blocks:
         fcy = yc - CH_IN / 2
         img = crop_to(mpimg.imread(DATA / f"{ROLE_FILE[role]}_f{fidx}.jpg"),
-                      16 / 9)
+                      16 / 9, GEN_FY if role == "gen" else 0.5)
         ov.imshow(img, extent=[CARD_X - W_IN / 2, CARD_X + W_IN / 2,
                                fcy - CH_IN / 2, fcy + CH_IN / 2],
                   aspect="auto", interpolation="lanczos", zorder=13)
@@ -465,9 +549,12 @@ def chart_row(fig, mv_bottom):
         yc = sy - SUB_IN / 2 - GBLK_IN
 
     axs.set_xlim(0.55, XMAX)
-    axs.set_ylim(-0.07, 1.12)
+    axs.set_ylim(YLO, YHI)
     axs.set_xticks([1, 2, 4, 6, 8])
-    axs.set_yticks([0, 0.5, 1.0])
+    if STRETCH:
+        axs.set_yticks(Y([0, 0.5, 0.9]), ["0.0", "0.5", "0.9"])
+    else:
+        axs.set_yticks([0, 0.5, 1.0])
     axs.set_xlabel("stream time (GOPs)", fontsize=6.5, labelpad=1.5)
     # centre the x-label under the DATA span, not the axes+lane
     axs.xaxis.set_label_coords((4.5 - 0.55) / (11.3 - 0.55), -0.115)
