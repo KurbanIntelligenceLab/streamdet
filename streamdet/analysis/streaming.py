@@ -2,11 +2,11 @@
 
 Consumes streaming_scores.py output (long CSV of per-GOP scores per LOGO fold)
 and produces, per fold and pooled across folds:
-  * anytime AUC(t) of the running max M_t at each prefix t          (E2)
-  * sAUC(B) at latency budgets (prefix counts)                      (E2)
-  * recall@FPR(t) with the single end-calibrated threshold          (E5)
-  * stopping-time FPR: end-calibrated vs per-prefix foil            (E5/E7, Prop 2)
-  * decision-latency distribution under the confidence gate         (E5)
+  * anytime AUC(t) of the running max M_t at each prefix t          (latency-accuracy)
+  * sAUC(B) at latency budgets (prefix counts)                      (latency-accuracy)
+  * recall@FPR(t) with the single end-calibrated threshold          (earliness)
+  * stopping-time FPR: end-calibrated vs per-prefix foil            (gate, Prop. 2)
+  * decision-latency distribution under the confidence gate         (earliness)
 
 Clips have variable GOP counts, so the (clip x prefix) matrix is built by
 carrying each clip's running max forward past its last GOP (a finished stream's

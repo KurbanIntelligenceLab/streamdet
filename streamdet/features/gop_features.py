@@ -187,7 +187,7 @@ def clip_gop_rows(path: str, gop_len: int = 16, max_gops: int | None = None,
     # Fixed-length windows are the arrival unit: encoder GOPs in the wild are
     # too long to stream on (the recorded GenVidBench arrays carry ONE I-frame
     # per clip), so the detector chunks the arriving frames itself; gop_len is
-    # the E7 chunk-size knob. When frame types are known, iframe_ok records
+    # the chunk-size ablation knob. When frame types are known, iframe_ok records
     # whether the window START coincides with a true I-frame (it does under
     # the canonical keyint=gop_len re-encode).
     segments = segment_gops(mv, gop_len)

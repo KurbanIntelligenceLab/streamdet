@@ -6,7 +6,7 @@ and to the pixel per-clip scores, on the SAME subsample population. Reports:
   * VLM standalone AUC (the expensive upper-bound baseline) and mean latency;
   * codec and pixel AUC on the subsample (for an apples-to-apples cascade);
   * codec->VLM and codec->pixel cascade accuracy over a deferral sweep, so the
-    E4 "which escalation recovers more per unit compute" question is answered on
+    The "which escalation recovers more per unit compute" question is answered on
     one population.
 
 Run: python Code/streamdet/vlm_analysis.py --vlm results/vlm-scores/sh_*.csv \
@@ -61,7 +61,7 @@ def main(argv=None):
     add_uid_arg(ap)     # must match the keying the --stage1/--pixel runs used
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     vlm = read_table(args.vlm)
     if args.uid_generator:
         vlm = make_uid(vlm)
@@ -106,7 +106,7 @@ def main(argv=None):
     rows = []
     print(f"[cascade on test subsample] n={len(common)} tau={tau:.3f} "
           f"codec_AUC={codec_auc:.3f} codec_only_bal_acc={codec_bacc:.3f}", flush=True)
-    # E4: on the near-boundary (deferred) clips, which stage-2 is more accurate?
+    # On the near-boundary (deferred) clips, which stage-2 is more accurate?
     for w in [0.1, 0.15]:
         deferred = (s1 >= tau - w) & (s1 < tau)
         if deferred.sum() >= 10:

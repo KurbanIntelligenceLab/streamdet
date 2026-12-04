@@ -26,7 +26,7 @@ threshold must be calibrated on a null sample the scorer was not fit on,
 otherwise training bias deflates the calibration scores and the test-time
 false-positive rate exceeds alpha. (This is the one deliberate departure from
 vidaudit's run_logo, which trains its readout on the full real train pool;
-E1's clip-level control uses vidaudit's protocol untouched.)
+The clip-level positive control uses vidaudit's protocol untouched.)
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def reference_clips(order_glob: str, manifest: str | None = None,
     order: clips of its feature glob in first-appearance order, then manifest clips it
     lacked. Every stage that adopts this table gets the identical LOGO split; clips a
     stage cannot score abstain there, clips outside the table are left out."""
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     cols = ["video_id", "generator", "label", "is_real"]
     ref = read_table(order_glob)[cols]
     if uid:
@@ -154,11 +154,11 @@ def main(argv=None):
                          "LOGO split (paired cascade population)")
     add_uid_arg(ap)
     ap.add_argument("--keep-features", default=None,
-                    help="comma-separated feature-column subset (E7c "
+                    help="comma-separated feature-column subset (feature-set ablation "
                          "feature-set ablation); default uses all")
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     gop = read_table(args.gop_features)
     gop["is_real"] = gop["is_real"].astype(int)
     if args.uid_generator:

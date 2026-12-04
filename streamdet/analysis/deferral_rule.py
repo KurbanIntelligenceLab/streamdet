@@ -1,4 +1,4 @@
-"""E7 (learned deferral rule vs confidence gate).
+"""Learned deferral rule against the confidence gate.
 
 The confidence band W=[tau-w,tau) defers clips near the boundary. A learned
 rule can instead predict, from the stage-1 evidence, WHICH clips stage-2 would
@@ -51,7 +51,7 @@ def main(argv=None):
     add_uid_arg(ap)     # must match the keying the --stage1/--stage2 runs used
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     s1 = read_table(args.stage1)
     s2 = read_table(args.stage2)
     gf = read_table(args.gop_features)

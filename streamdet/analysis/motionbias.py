@@ -1,4 +1,4 @@
-"""E7e motion-bias control: is stage-1 riding the 'AI moves less' shortcut?
+"""Motion-bias control: is stage-1 riding the 'AI moves less' shortcut?
 
 The motion-bias critique (arXiv:2607.00948) shows motion-based AIGV detectors
 can separate real from generated purely on motion magnitude. We test our
@@ -75,7 +75,7 @@ def main(argv=None):
     add_uid_arg(ap)     # must match the keying the --scores run used
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     sc = read_table(args.scores)
     gf = read_table(args.gop_features)
     if args.uid_generator:

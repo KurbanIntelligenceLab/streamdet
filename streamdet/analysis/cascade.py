@@ -1,4 +1,4 @@
-"""E3/E4 cascade analysis: deferral sweep, compute accounting, deferral gain.
+"""Cascade analysis (compute-accuracy frontier): deferral sweep, compute accounting, deferral gain.
 
 Consumes TWO streaming_scores outputs over the SAME cell and folds — stage 1
 (codec) and stage 2 (pixel CLIP or VLM) — and, per fold:
@@ -53,7 +53,7 @@ def main(argv=None):
     ap.add_argument("--widths", default="0,0.02,0.05,0.1,0.15,0.2,0.3,0.5,0.7,0.9")
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     s1 = read_table(args.stage1)
     s2 = read_table(args.stage2)
     widths = [float(w) for w in args.widths.split(",")]

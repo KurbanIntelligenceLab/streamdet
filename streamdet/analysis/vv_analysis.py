@@ -37,14 +37,14 @@ def main(argv=None):
     add_uid_arg(ap)
     args = ap.parse_args(argv)
 
-    from streamdet.scoring.e1_readout import read_table
+    from streamdet.scoring.audited_readout import read_table
     vv = read_table(args.vv)
     if args.uid_generator:
         vv = make_uid(vv)
     vv["is_real"] = vv["is_real"].astype(int)
     vv = vv.drop_duplicates("video_id").set_index("video_id")
 
-    # Score the SAME population the Ivy-VLM arm of E4 was scored on. The
+    # Score the SAME population the Ivy-VLM arm was scored on. The
     # VideoVeritas manifest carries a few clips beyond that subsample (and
     # duplicate rows, dropped above), so without this the two VLM rows of
     # Table 2 would sit on different populations and not be comparable.

@@ -1,9 +1,9 @@
 """RF1 baseline: VideoVeritas (ICML 2026, Qwen3-VL-8B, Apache-2.0) per-clip
-verdicts on the E4 subsample.
+verdicts on the VLM subsample.
 
 A second CURRENT published reasoning detector (beyond Ivy-xDetector) placed as
 a full-prefix point on the compute-accuracy plane. Zero-shot; same subsample,
-same output schema as vlm_scores.py, so the E4 analysis applies unchanged.
+same output schema as vlm_scores.py, so the VLM analysis applies unchanged.
 
 Run as a slurmboard GPU array task:
     python Code/streamdet/vv_scores.py --manifest <subsample.csv> \

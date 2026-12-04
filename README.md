@@ -1,225 +1,188 @@
-<h3 align="center">Detect Early, Escalate Rarely:<br>Anytime Detection of AI-Generated Video from the Compressed Bitstream</h3>
+<h1 align="center">Detect Early, Escalate Rarely</h1>
 
 <p align="center">
-  <b>Mert Onur Cakiroglu</b><sup>1</sup> &nbsp;·&nbsp;
-  <b>Mehmet M. Dalkilic</b><sup>1</sup> &nbsp;·&nbsp;
-  <b>Hasan Kurban</b><sup>2</sup>
-  <br>
-  <sup>1</sup>Indiana University Bloomington &nbsp;&nbsp;
-  <sup>2</sup>Hamad Bin Khalifa University
-  <br>
-  <sub>AAAI 2027 &nbsp;·&nbsp; Kurban Intelligence Lab</sub>
+  <b>Anytime detection of AI-generated video from the compressed bitstream.</b><br>
+  Official code for the AAAI 2027 paper.
 </p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/2607.19476"><img alt="Paper" src="https://img.shields.io/badge/arXiv-2607.19476-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
+  Mert Onur Cakiroglu<sup>1</sup> &nbsp;·&nbsp; Mehmet M. Dalkilic<sup>1</sup> &nbsp;·&nbsp; Hasan Kurban<sup>2</sup>
+  <br>
+  <sub><sup>1</sup>Indiana University Bloomington &nbsp;&nbsp; <sup>2</sup>Hamad Bin Khalifa University &nbsp;&nbsp;·&nbsp;&nbsp; Kurban Intelligence Lab</sub>
+</p>
+
+<p align="center">
+  <a href="https://arxiv.org/abs/2607.19476"><img alt="arXiv 2607.19476" src="https://img.shields.io/badge/arXiv-2607.19476-B31B1B?style=flat-square&logo=arxiv&logoColor=white"></a>
   <img alt="AAAI 2027" src="https://img.shields.io/badge/AAAI-2027-1F4E79?style=flat-square">
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-0A7BBB?style=flat-square"></a>
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white">
-  <img alt="Stage 1 runs on CPU" src="https://img.shields.io/badge/stage%201-CPU%20only-2E7D32?style=flat-square">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-0A7BBB?style=flat-square"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white">
 </p>
 
 <p align="center">
-  <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
-  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
-  <a href="#data"><b>Data</b></a> &nbsp;·&nbsp;
-  <a href="#reproducing-the-paper"><b>Reproduce</b></a> &nbsp;·&nbsp;
-  <a href="#citation"><b>Citation</b></a>
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#results">Results</a> &nbsp;·&nbsp;
+  <a href="#get-started">Get started</a> &nbsp;·&nbsp;
+  <a href="#reproduce-the-paper">Reproduce</a> &nbsp;·&nbsp;
+  <a href="#faq">FAQ</a> &nbsp;·&nbsp;
+  <a href="#citation">Citation</a>
 </p>
 
 <br>
 
-Detectors of AI-generated video usually score whole clips offline, after decoding them to pixels,
-and increasingly with large vision-language models. Deployed video arrives as a stream.
-**streamdet** treats detection as streaming perception. It scores the motion field that the encoder
-already wrote into the bitstream, one group of pictures (GOP) at a time, which costs a parse rather
-than a neural forward pass. It raises an alarm as soon as the evidence is strong, and it sends only
-the clips that end near the threshold to a heavier detector.
+**streamdet** detects AI-generated video while it streams. Instead of decoding every frame and running
+a large neural network, it reads the **codec motion vectors** that the H.264 encoder already wrote into
+the compressed bitstream, scores them one group of pictures (GOP) at a time on a CPU, and stops as soon
+as the evidence is strong. Only the few clips that end near the decision threshold are escalated to a
+pixel model or a vision-language model (VLM) on a GPU.
 
 <p align="center">
-  <img alt="A generated, a real and an uncertain clip scored one GOP at a time" src="docs/assets/teaser.png" width="62%">
+  <img alt="Figure 1: a generated, a real and an uncertain clip scored one GOP at a time from codec motion vectors; the generated clip is flagged at GOP 2, the real clip is cleared at stream end, and the uncertain clip is deferred to a GPU detector" src="docs/assets/teaser.png" width="60%">
 </p>
 
-<sub>A generated clip crosses the threshold at its second GOP. A real clip ends far below it and is
-called real. A clip that ends inside the band below the threshold is deferred to the GPU stage.</sub>
+<br>
 
-## Highlights
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><h2>0.85</h2>AUC from the first GOP alone</td>
+    <td align="center" width="33%"><h2>10<sup>5</sup>&times;</h2>less compute per GOP than a pixel model, at the same first-GOP AUC</td>
+    <td align="center" width="33%"><h2>16%</h2>of clips reach a GPU, matching pixel-model accuracy at 7&times; less compute</td>
+  </tr>
+</table>
 
-- **Cheap and early.** The codec stage reaches an AUC of 0.85 from the first GOP. A pixel model
-  reaches 0.84, at five orders of magnitude more compute per GOP.
-- **One threshold for every stopping time.** The running maximum of the per-GOP scores never
-  decreases, so a single threshold calibrated at stream end controls the false-positive rate at
-  whatever prefix the detector stops. Recalibrating at each prefix does not.
-- **Escalate rarely.** Deferring 16% of clips to the pixel model raises accuracy from 0.68 to 0.71.
-  That matches running the pixel model on every GOP, at 7x less compute.
-- **A frontier, not a single point.** A closed form maps each compute budget to one point on a
-  compute-accuracy frontier, and the code measures that frontier end to end.
+## How it works
 
-## Quick start
-
-You need [conda](https://docs.conda.io/) and `git`. Stage 1 runs on CPU. A GPU is needed only for
-the stage-2 arms (pixel model, VLM).
-
-```bash
-git clone https://github.com/KurbanIntelligenceLab/streamdet.git
-cd streamdet
-conda env create -f environment.yml
-conda activate streamdet
-export VIDAUDIT_PATH=/path/to/vidaudit      # companion toolkit, see below
-```
-
-Two checks that need no data:
-
-```bash
-# End to end on synthesized clips: the full stage-1 pipeline, about a minute on CPU.
-PYTHONPATH="$PWD" python tests/smoke_local.py
-
-# The theory, by assertion on synthetic data (NumPy only):
-# anytime validity, cascade compute and the budget frontier.
-PYTHONPATH="$PWD" python -m streamdet.metrics    # prints ALL SMOKE TESTS PASSED
-```
-
-### How it works
-
-| | Stage 1: codec | Stage 2: escalation |
-|---|---|---|
-| **Input** | Codec motion vectors per 16-frame chunk, read from the bitstream | Decoded frames of a deferred clip |
-| **Model** | 13-d motion and spectral features with VidAudit's audited readout | CLIP ViT-B/32 embeddings with a linear readout, or Ivy-xDetector (Qwen2.5-VL-3B) |
-| **Compute** | About 10<sup>5</sup> MACs per chunk, CPU only | About 1.8 x 10<sup>10</sup> MACs per chunk (pixel model) |
-| **Decision** | Alarm when the running max reaches the threshold; defer when it ends in the band below it | The final label for a deferred clip |
-
-The threshold is set by split conformal calibration on held-out real clips (1,200 per fold), at a
-false-positive level of 0.05. The deferral band has width 0.10 by default.
+1. **Read.** For each 16-frame chunk, parse the codec motion vectors and compute 13 motion and
+   spectral features. No pixel-domain forward pass; about 10<sup>5</sup> multiply-accumulates per chunk.
+2. **Decide.** Track the running maximum of the per-chunk scores. One threshold, set by split-conformal
+   calibration on held-out real clips, raises an alarm the moment the maximum crosses it. Because the
+   running maximum never decreases, this single threshold controls the false-positive rate at every
+   stopping time. Recalibrating at each prefix does not.
+3. **Escalate.** A clip whose maximum ends in a narrow band just below the threshold goes to a
+   heavier detector: a CLIP ViT-B/32 pixel model, ReStraV, or a VLM such as Ivy-xDetector. A closed
+   form maps each compute budget to one point on a compute-accuracy frontier.
 
 ## Results
 
-Leave-one-generator-out over seven generators on the matched GenVidBench cell (about 27k clips).
-Decision accuracy carries clip-level 95% bootstrap intervals. GPU share is the fraction of clips
-that reach a GPU stage. Cascades emit decisions, not scores (n/a).
+Leave-one-generator-out evaluation over seven text-to-video and image-to-video generators (CogVideo,
+Mora, ModelScope, MuseV, Pika, Stable Video Diffusion, VideoCrafter2) on a matched GenVidBench cell of
+about 27,000 clips. Intervals are clip-level 95% bootstrap CIs.
 
-| System | AUC at full length | AUC at first GOP | Decision accuracy | GPU share | MACs per clip |
+| System | AUC, full clip | AUC, first GOP | Decision accuracy | Clips on GPU | MACs per clip |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| Codec stage 1 (anytime) | 0.61 | **0.85** | 0.68 [0.68, 0.69] | **0%** | **1.8 x 10<sup>6</sup>** |
-| Pixel model on every chunk | 0.72 | 0.84 | 0.71 [0.71, 0.72] | 100% | 3.3 x 10<sup>11</sup> |
-| ReStraV (offline, whole clip) | **0.94** | n/a | **0.89** [0.89, 0.90] | 100% | ~1.4 x 10<sup>11</sup> |
-| **Codec, deferring to the pixel model** | n/a | n/a | 0.71 [0.70, 0.72] | 16% | 4.8 x 10<sup>10</sup> |
-| **Codec, deferring to ReStraV** | n/a | n/a | 0.74 [0.73, 0.75] | 16% | 2.3 x 10<sup>10</sup> |
-
-The codec stage is most informative on the first GOP, where it matches the pixel model. ReStraV
-sets the accuracy ceiling, offline and on whole clips. Deferring the same 16% of clips to it reaches
-0.74, at 6x less compute than running it alone. ReStraV MACs are an order-of-magnitude estimate.
+| Codec stage alone (CPU) | 0.61 | **0.85** | 0.68 [0.68, 0.69] | **0%** | **1.8 &times; 10<sup>6</sup>** |
+| Pixel model on every chunk | 0.72 | 0.84 | 0.71 [0.71, 0.72] | 100% | 3.3 &times; 10<sup>11</sup> |
+| ReStraV, offline on the whole clip | **0.94** | n/a | **0.89** [0.89, 0.90] | 100% | ~1.4 &times; 10<sup>11</sup> |
+| **Codec, deferring to the pixel model** | n/a | n/a | 0.71 [0.70, 0.72] | 16% | 4.8 &times; 10<sup>10</sup> |
+| **Codec, deferring to ReStraV** | n/a | n/a | 0.74 [0.73, 0.75] | 16% | 2.3 &times; 10<sup>10</sup> |
 
 <p align="center">
-  <img alt="Decision accuracy against expected compute per clip" src="docs/assets/frontier.png" width="70%">
+  <img alt="Compute-accuracy frontier: decision accuracy against expected compute per clip for the codec stage, the codec-to-pixel cascade at several band widths, the pixel model on every chunk, ReStraV, and the codec-to-ReStraV cascade" src="docs/assets/frontier.png" width="68%">
 </p>
 
-The paper also escalates to a small VLM on a balanced 2,154-clip subsample, and replicates the
-results on AIGVDBench and GenVideo-Val.
+The codec stage is most informative on the first GOP, where it matches the pixel model. ReStraV sets
+the accuracy ceiling but needs the whole clip; deferring the same 16% of clips to it reaches 0.74 at
+6&times; less compute than running it alone. Over six random splits the deferral gain is
++0.026 &plusmn; 0.005 and positive on every split. The results replicate on AIGVDBench and GenVideo-Val.
 
-## Companion toolkits
-
-Two of our toolkits are used but not vendored here. Install them from their repositories.
-
-| Toolkit | What this repository uses it for | Required |
-|---|---|---|
-| [**VidAudit**](https://github.com/KurbanIntelligenceLab/vidaudit) ([arXiv:2606.31004](https://arxiv.org/abs/2606.31004)) | The codec motion-vector feature extractor (13-d features over a 16 x 16 macroblock grid), the audited leave-one-generator-out protocol with its splits and seeds, the canonical H.264 re-encode, and the detector zoo (CLIP ViT-B/32, Ivy-xDetector) | Yes |
-| [**mv-extractor**](https://github.com/KurbanIntelligenceLab/mv-extractor) | Batch extraction of per-clip `[T, H_mb, W_mb, 5]` motion-vector arrays (plus `frame_types.txt`) for the `--npy-path` input of `features/gop_features.py`. Needed only if you precompute arrays instead of decoding mp4 files directly | Optional |
-
-## Data
-
-We do not redistribute source clips. Bring your own:
-
-| Dataset | Role in the paper |
-|---|---|
-| **GenVidBench** | The matched cell: seven generators and two real sources |
-| **AIGVDBench** | Cross-dataset replication: seven generators and one real source |
-| **GenVideo-Val** | A second replication |
-
-Prepare each through VidAudit's canonical H.264 re-encode (`crf 23`, closed GOP of 16). It
-normalizes the codec fingerprints that the motion-vector features read. It also writes the matched
-subset CSV and the clip-level feature table that the positive control reproduces.
+## Get started
 
 ```bash
-export DATA_DIR=/path/to/data                          # contains GenVidBench/, aigvdbench/
-export VIDAUDIT_RESULTS=/path/to/vidaudit/results      # subset CSVs and feature tables
-export REPO_ROOT=$PWD
+git clone https://github.com/KurbanIntelligenceLab/streamdet.git && cd streamdet
+conda env create -f environment.yml && conda activate streamdet
+export VIDAUDIT_PATH=/path/to/vidaudit
 ```
 
-## Reproducing the paper
+[VidAudit](https://github.com/KurbanIntelligenceLab/vidaudit) supplies the motion-vector feature
+extractor, the audited evaluation protocol and the detector zoo.
+[mv-extractor](https://github.com/KurbanIntelligenceLab/mv-extractor) is optional, for precomputing
+motion-vector arrays. A GPU is needed only for the escalation stage.
 
-Every stage writes one CSV to `$OUT`, so each stage runs as
-`OUT=results/<stage>/sh_0000.csv bash scripts/<group>/<stage>.sh`. Array stages shard by clip: set
-`NUM_SHARDS` and `TASK_ID` (0-based) and run one process per shard. Stages are ordered, and later
-ones read earlier outputs from `results/<stage>/`.
+Two checks run without any data:
 
-| Paper section | Stages (`scripts/<group>/`), in order | Produces |
-|---|---|---|
-| Positive control | `e1_control/`: `e1_readout`; `e1_refeat`, then `e1_refeat_readout` | The published codec-MV AUC, reproduced under the audited protocol |
-| Latency-accuracy frontier | `e2_latency_accuracy/`: `gopfeat_27k`, then `stream_scores`; `pixel_27k`, then `pixel_scores`; `bench_latency` | Anytime AUC(t) per system; per-chunk milliseconds and MACs |
-| Compute-accuracy frontier and VLM escalation | `e3e4_compute_accuracy/`: `cascade_pixel`; `cascade_restrav`; `manifest_vlm`, then `vlm_scores`, then `vlm_analysis`; `deferral_rule` | The deferral sweep, its operating point, and pixel against VLM escalation |
-| How early can we decide | `e5_earliness/`: `manifest_longform`, then `gopfeat_longform`, then `stream_scores_longform` | The length-matched anytime curve and the stopping-time FPR |
-| Cross-dataset replication | `e6_cross_dataset/`: `manifest_aigvd`, then `gopfeat_aigvd`, then `stream_scores_aigvd` | The AIGVDBench replication |
-| Ablations | `e7_ablations/`: `gopfeat_27k_gop{8,32}`, then `stream_scores_gop{8,32}`; `ablate_featureset`; `motionbias` | Chunk size, feature set and the motion-bias control |
-| Baselines and statistics | `e8_baselines/`: `restrav_feat`, then `restrav_readout`; `vv_scores`; `significance` | ReStraV and VideoVeritas as whole-clip points; bootstrap CIs and McNemar tests on every operating point |
+```bash
+PYTHONPATH="$PWD" python tests/smoke_local.py      # full stage-1 pipeline on synthetic clips, ~1 min on CPU
+PYTHONPATH="$PWD" python -m streamdet.metrics      # the propositions, checked by assertion
+```
 
-`common/survey_cell.sh` is a cheap read-only census of a cell. Once the stages have run, one
-command recomputes every number the paper cites:
+## Reproduce the paper
+
+```
+scripts/
+  1_positive_control/    2_latency_accuracy/    3_compute_accuracy/    4_vlm_escalation/
+  5_earliness/           6_cross_dataset/       7_ablations/           8_statistics/
+```
+
+Each folder is one section of the paper. Run the folders in order, and the scripts inside each folder
+in numeric order. Every script writes one CSV to `$OUT`, and later scripts read earlier results from
+`results/<stage>/`. Then recompute every number the paper cites:
 
 ```bash
 PYTHONPATH="$PWD" python -m streamdet.analysis.paper_numbers --results results
 ```
 
-Figure 1 is rebuilt from [`figures/`](figures/README.md).
+We do not redistribute video. Download GenVidBench, AIGVDBench and GenVideo-Val, prepare them with
+VidAudit's canonical H.264 re-encode (CRF 23, closed GOP of 16), and point `DATA_DIR` at them and
+`VIDAUDIT_RESULTS` at VidAudit's results directory. Figure 1 is rebuilt from [`figures/`](figures/README.md).
 
-## Repository layout
+## FAQ
 
-```
-streamdet/              the package; every stage runs with `python -m`
-  metrics.py              streaming metrics, plus a synthetic check of Propositions 1-3 and Corollary 1
-  features/               clips to per-chunk features (codec MVs, CLIP embeddings, ReStraV)
-  scoring/                leave-one-generator-out readouts
-  escalation/             stage-2 VLM scoring (Ivy-xDetector, VideoVeritas)
-  analysis/               anytime AUC, calibration, cascade accounting, statistics, paper numbers
-  data/                   cells, manifests and censuses
-  bench/                  per-chunk wall-clock and MACs, codec against pixel
-scripts/                one shell script per stage, grouped by paper section
-figures/                Figure 1: clip spec, frame and MV extraction, rendering
-tests/                  end-to-end smoke test on synthesized clips
-docs/assets/            README figures
-```
+<details>
+<summary><b>Is this a deepfake detector?</b></summary>
+<br>
+It targets fully synthetic video, the kind produced by text-to-video and image-to-video generators
+such as Sora, Veo, Kling, CogVideo or Pika. It is not designed for face swaps or lip-sync
+manipulation of real footage, which face-deepfake detectors address.
+</details>
 
-## Changes since the preprint
+<details>
+<summary><b>Does it need a GPU, or to decode the video?</b></summary>
+<br>
+The always-on stage runs on a CPU and runs no neural network on pixels. Reading motion vectors is a
+bitstream parse in principle. This implementation reads them through the decoder's
+<code>export_mvs</code> side data, which pays a frame decode, so we count the parse and score as the
+compute the stage adds and treat decoding as a cost the player pays anyway. A GPU is used only for
+the clips that are escalated.
+</details>
 
-- **Clip identity.** GenVidBench reuses prompts, so one `video_id` can name clips from several
-  generators (593 ids are shared across four generators). The preprint code keyed clips by
-  `video_id` alone, which merged distinct generated clips. Generated clips are now keyed by
-  `generator::video_id`; real clips keep their `video_id`.
-- **One shared split.** The codec, pixel and ReStraV stages score one clip table with an identical
-  leave-one-generator-out split (`--order-from`, `--seed 42`), so every cascade compares paired
-  clips. The analysis modules that join per-clip tables apply the same keying.
-- **Prefixes without evidence.** A prefix with no scorable chunk counts as no evidence, not as a
-  missing value.
+<details>
+<summary><b>How does it compare with VLM detectors and ReStraV?</b></summary>
+<br>
+Large VLM detectors (Ivy-xDetector, VideoVeritas) and offline detectors (ReStraV) are more accurate
+on whole clips, at 10<sup>11</sup> to 10<sup>13</sup> MACs per clip. streamdet is a front end for
+them: it decides most clips early and cheaply and sends the rest to the stronger model. Deferring 16%
+of clips to ReStraV reaches 0.74 accuracy at 6&times; less compute than ReStraV alone.
+</details>
 
-The corrected numbers are those in the AAAI-27 paper and its supplement. `--no-uid-generator`
-restores the preprint's keying, for reproducing the preprint numbers only.
+<details>
+<summary><b>Why is the false-positive rate valid at any stopping time?</b></summary>
+<br>
+The detector alarms when the running maximum of its scores crosses the threshold, and a running
+maximum can only grow. So the stream is flagged at some prefix exactly when its final maximum is above
+the threshold, and calibrating on final maxima of real clips bounds the false-positive rate at every
+prefix at once (Proposition 2). Choosing a fresh threshold for each prefix inflates it by 1.9 to
+2.8&times; in our measurements.
+</details>
 
-## Notes
+<details>
+<summary><b>What are the limitations?</b></summary>
+<br>
+A new source of real video needs a recalibrated threshold; a few dozen real clips from that source
+restore control. The motion-vector features assume the canonical re-encode, and the 13-d feature is
+pinned to a fixed number of motion frames so that clip length cannot leak into the score. A clip with
+no scorable chunk abstains with a floor score rather than being dropped.
+</details>
 
-- **Motion vectors and decoding.** The scorer runs no pixel-domain forward pass. Reading the motion
-  field is a bitstream parse in principle; this implementation reads it through the decoder's
-  `export_mvs` side data, which pays a full frame decode. We therefore report the parse-and-score as
-  the compute the stage adds, and treat the decode as a shared cost.
-- **Clips without motion.** A clip whose chunks are all low-motion can yield no scorable chunk. It
-  abstains with a floor score instead of being dropped, so the evaluated population stays the
-  audited cell.
-- **Frame-count leakage.** The 13-d feature is pinned to a fixed number of motion frames
-  (`--target-frames`). Without it, clip length leaks into the readout and inflates AUC.
-- **Chunks and GOPs.** The arrival unit is a fixed 16-frame chunk. It coincides with an encoder GOP
-  only under the canonical re-encode; a clip in the wild may carry a single I-frame.
+<details>
+<summary><b>What changed since the preprint?</b></summary>
+<br>
+GenVidBench reuses prompts, so one <code>video_id</code> can name clips from several generators; the
+preprint code merged them. Generated clips are now keyed by <code>generator::video_id</code>, and the
+codec, pixel and ReStraV stages share one leave-one-generator-out split, so every cascade compares
+paired clips. The corrected numbers are those in the AAAI paper and its supplement.
+<code>--no-uid-generator</code> restores the preprint's keying.
+</details>
 
 ## Citation
-
-If you find this work useful, please cite:
 
 ```bibtex
 @inproceedings{cakiroglu2027detectearly,
@@ -231,7 +194,8 @@ If you find this work useful, please cite:
 }
 ```
 
-The preprint is [arXiv:2607.19476](https://arxiv.org/abs/2607.19476):
+<details>
+<summary>Preprint (arXiv:2607.19476)</summary>
 
 ```bibtex
 @misc{cakiroglu2026detectearly,
@@ -245,14 +209,9 @@ The preprint is [arXiv:2607.19476](https://arxiv.org/abs/2607.19476):
   url           = {https://arxiv.org/abs/2607.19476}
 }
 ```
+</details>
 
 ## License
 
-The code is released under the [MIT License](LICENSE), as are the two companion toolkits. The
-stage-2 checkpoints keep their own licenses: CLIP ViT-B/32 (OpenAI) and Ivy-xDetector
-(Qwen2.5-VL-3B base, Qwen Research License, non-commercial).
-
-## Acknowledgements
-
-We thank the authors of GenVidBench, AIGVDBench and GenVideo-Val for their benchmarks, and the
-authors of ReStraV, VideoVeritas and Ivy-xDetector for making their code and models available.
+MIT, as are VidAudit and mv-extractor. Escalation checkpoints keep their own licenses: CLIP ViT-B/32
+(OpenAI) and Ivy-xDetector (Qwen2.5-VL-3B base, Qwen Research License, non-commercial).

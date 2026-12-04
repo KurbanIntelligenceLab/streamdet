@@ -28,7 +28,7 @@ from streamdet import metrics as SM
 from streamdet.analysis.cascade import final_scores
 from streamdet.analysis.streaming import score_matrix
 from streamdet.analysis.vlm import bal_acc, final_codec_scores
-from streamdet.scoring.e1_readout import read_table
+from streamdet.scoring.audited_readout import read_table
 from streamdet.scoring.streaming_scores import add_uid_arg, make_uid
 
 RNG = np.random.default_rng(42)
@@ -137,7 +137,7 @@ def aucn_reconcile(csv, label):
           f"last-GOP={np.mean(lastg):.3f}", flush=True)
 
 
-# ----------------------------------------------------------- subsample (E4)
+# ----------------------------------------------------------- VLM subsample
 def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05,
                            uid=True):
     vlm = read_table(vlm_glob)
@@ -162,7 +162,7 @@ def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05,
     y_all = (vlm["is_real"] == 0).astype(int).to_numpy()
     vp_all = (vlm["score"].to_numpy() >= 0.5).astype(int)
     (lo, hi), _ = boot_ci(bal_acc, vp_all, y_all)
-    print(f"[E4] VLM standalone bal={bal_acc(vp_all, y_all):.4f} "
+    print(f"[vlm] VLM standalone bal={bal_acc(vp_all, y_all):.4f} "
           f"CI[{lo:.4f},{hi:.4f}] n={len(y_all)}", flush=True)
 
     def casc(w, pred2):
@@ -174,7 +174,7 @@ def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05,
 
     p1, _, _ = casc(0.0, vp)
     (lo, hi), _ = boot_ci(bal_acc, p1, y)
-    print(f"[E4] codec gate bal={bal_acc(p1, y):.4f} CI[{lo:.4f},{hi:.4f}]",
+    print(f"[vlm] codec gate bal={bal_acc(p1, y):.4f} CI[{lo:.4f},{hi:.4f}]",
           flush=True)
     for w in (0.1, 0.3):
         _, pcv, d = casc(w, vp)
@@ -184,7 +184,7 @@ def subsample_significance(vlm_glob, stage1_csv, stage2_csv, alpha=0.05,
         p2 = float(min((g <= 0).mean(), (g >= 0).mean()) * 2)
         b2 = int(((pcp == y) & (pcv != y)).sum())
         c2 = int(((pcp != y) & (pcv == y)).sum())
-        print(f"[E4] w={w} defer={d.mean():.3f} vlm={bal_acc(pcv, y):.4f} "
+        print(f"[vlm] w={w} defer={d.mean():.3f} vlm={bal_acc(pcv, y):.4f} "
               f"pixel={bal_acc(pcp, y):.4f} diff CI[{glo:+.4f},{ghi:+.4f}] "
               f"p_boot={p2:.3g} McNemar(b={b2},c={c2})p={mcnemar_exact(b2, c2):.3g}",
               flush=True)

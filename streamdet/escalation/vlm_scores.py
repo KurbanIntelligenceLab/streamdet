@@ -1,4 +1,4 @@
-"""E4 / Table 2 VLM arm: score clips with the small VLM reasoning detector.
+"""VLM arm: score clips with the small VLM reasoning detector.
 
 Runs Ivy-xDetector (Qwen2.5-VL-3B, AI-Safeguard/Ivy-Fake, the runbook's small
 VLM upgrade that fits a consumer GPU) per clip and emits a soft p(generated)

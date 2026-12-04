@@ -1,4 +1,4 @@
-"""Build the LONG-FORM streaming cell manifest (E5 latency story).
+"""Build the LONG-FORM streaming cell manifest (earliness).
 
 Walks recorded MV trees (per-clip dirs with <clip>.npy + frame_types.txt) and
 keeps clips with at least --min-frames frames, so every clip in the cell

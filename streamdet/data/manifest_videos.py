@@ -1,4 +1,4 @@
-"""Build a manifest by walking a video-tree (E6 AIGVDBench, or any mp4 cell).
+"""Build a manifest by walking a video-tree (AIGVDBench, or any mp4 cell).
 
 Walks <root>/<generator>/.../*.mp4 (and common video extensions), assigns each
 clip a generator = the immediate top-level subdir under root, and is_real=1

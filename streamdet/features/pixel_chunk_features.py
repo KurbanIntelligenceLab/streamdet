@@ -1,11 +1,11 @@
-"""E2 pixel baseline: per-chunk CLIP ViT-B/32 embeddings (the pixel-CNN-per-chunk arm).
+"""Pixel model: per-chunk CLIP ViT-B/32 embeddings (the pixel-model-per-chunk arm).
 
 Decodes each clip's frames in order, splits them into the same fixed 16-frame
 chunks as stage 1, samples --frames-per-chunk frames per chunk, and mean-pools
 their CLIP image embeddings into one 512-d vector per (clip, chunk). This is
 vidaudit's CLIP appearance baseline (PCA-13 + L2-LR readout downstream) made
 streaming: it must DECODE PIXELS and run a GPU forward pass per chunk — the
-cost contrast with the codec stage is the point of E2.
+cost contrast with the codec stage is the point of the latency-accuracy comparison.
 
 Run as a GPU array task (one process per shard):
     python Code/streamdet/pixel_chunk_features.py --manifest <subset.csv> \

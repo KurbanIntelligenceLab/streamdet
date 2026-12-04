@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the AAAI 2027 paper below."
+title: "streamdet: Anytime Detection of AI-Generated Video from the Compressed Bitstream"
+abstract: >-
+  Reference implementation of a streaming detector for AI-generated video. It scores the H.264
+  codec motion vectors already present in the compressed bitstream one group of pictures at a
+  time on a CPU, stops under a single end-calibrated threshold that controls the false-positive
+  rate at any stopping time, and escalates only near-threshold clips to a pixel model or a
+  vision-language model.
+type: software
+license: MIT
+repository-code: "https://github.com/KurbanIntelligenceLab/streamdet"
+keywords:
+  - AI-generated video detection
+  - synthetic video detection
+  - compressed domain
+  - motion vectors
+  - streaming perception
+  - anytime prediction
+  - early exit
+  - cascade
+  - conformal calibration
+  - video forensics
+authors:
+  - family-names: Cakiroglu
+    given-names: Mert Onur
+    affiliation: Indiana University Bloomington
+  - family-names: Dalkilic
+    given-names: Mehmet M.
+    affiliation: Indiana University Bloomington
+  - family-names: Kurban
+    given-names: Hasan
+    affiliation: Hamad Bin Khalifa University
+identifiers:
+  - type: other
+    value: "arXiv:2607.19476"
+    description: Preprint
+preferred-citation:
+  type: conference-paper
+  title: "Detect Early, Escalate Rarely: Anytime Detection of AI-Generated Video from the Compressed Bitstream"
+  authors:
+    - family-names: Cakiroglu
+      given-names: Mert Onur
+    - family-names: Dalkilic
+      given-names: Mehmet M.
+    - family-names: Kurban
+      given-names: Hasan
+  collection-title: "Proceedings of the AAAI Conference on Artificial Intelligence"
+  conference:
+    name: "AAAI Conference on Artificial Intelligence (AAAI-27)"
+  year: 2027
+  url: "https://arxiv.org/abs/2607.19476"

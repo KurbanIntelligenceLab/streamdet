@@ -1,9 +1,9 @@
-"""E1b: rebuild the clip-level 13-d feature table from precomputed MV arrays.
+"""Positive control: rebuild the clip-level 13-d feature table from precomputed MV arrays.
 
 Validates our feature path end-to-end against the reference toolkit's table: for every clip
 in the subset CSV, load npy_path and run vidaudit's feature_vector on the FULL
 array (clip-level, exactly what the reference harness did). If our port is faithful,
-the resulting table pushed through e1_readout reproduces the recorded per-fold
+the resulting table pushed through audited_readout reproduces the recorded per-fold
 AUCs within the bootstrap CI.
 
 Run as an array task (one process per shard):

@@ -1,4 +1,4 @@
-"""E2 latency microbenchmark: per-chunk wall-clock for stage-1 vs pixel CLIP.
+"""Latency microbenchmark: per-chunk wall-clock for stage-1 vs pixel CLIP.
 
 Measures, on a sample of real mp4 clips and on THIS node's hardware:
   * stage-1 codec path: PyAV decode with export_mvs + MV binning (per chunk),

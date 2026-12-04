@@ -24,7 +24,7 @@ import time
 import pandas as pd
 
 import streamdet  # noqa: F401
-from streamdet.scoring.e1_readout import read_table
+from streamdet.scoring.audited_readout import read_table
 from streamdet.scoring.streaming_scores import (
     SEED, add_uid_arg, build_readout, logo_splits, make_uid, reference_clips,
     split_digest)
