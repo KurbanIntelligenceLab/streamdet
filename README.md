@@ -219,6 +219,8 @@ restores the preprint's keying, for reproducing the preprint numbers only.
 
 ## Citation
 
+If you find this work useful, please cite:
+
 ```bibtex
 @inproceedings{cakiroglu2027detectearly,
   title     = {Detect Early, Escalate Rarely: Anytime Detection of {AI}-Generated Video
@@ -229,7 +231,20 @@ restores the preprint's keying, for reproducing the preprint numbers only.
 }
 ```
 
-The preprint is [arXiv:2607.19476](https://arxiv.org/abs/2607.19476).
+The preprint is [arXiv:2607.19476](https://arxiv.org/abs/2607.19476):
+
+```bibtex
+@misc{cakiroglu2026detectearly,
+  title         = {Detect Early, Escalate Rarely: Anytime Detection of {AI}-Generated Video
+                   from the Compressed Bitstream},
+  author        = {Cakiroglu, Mert Onur and Dalkilic, Mehmet M. and Kurban, Hasan},
+  year          = {2026},
+  eprint        = {2607.19476},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2607.19476}
+}
+```
 
 ## License
 
