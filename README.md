@@ -29,8 +29,8 @@
 
 <br>
 
-**streamdet** detects AI-generated video while it streams. Instead of decoding every frame and running
-a large neural network, it reads the **codec motion vectors** that the H.264 encoder already wrote into
+This repository implements a detector of AI-generated video that decides while the video streams.
+Instead of decoding every frame and running a large neural network, it reads the **codec motion vectors** that the H.264 encoder already wrote into
 the compressed bitstream, scores them one group of pictures (GOP) at a time on a CPU, and stops as soon
 as the evidence is strong. Only the few clips that end near the decision threshold are escalated to a
 pixel model or a vision-language model (VLM) on a GPU.
@@ -145,7 +145,7 @@ the clips that are escalated.
 <summary><b>How does it compare with VLM detectors and ReStraV?</b></summary>
 <br>
 Large VLM detectors (Ivy-xDetector, VideoVeritas) and offline detectors (ReStraV) are more accurate
-on whole clips, at 10<sup>11</sup> to 10<sup>13</sup> MACs per clip. streamdet is a front end for
+on whole clips, at 10<sup>11</sup> to 10<sup>13</sup> MACs per clip. The codec stage is a front end for
 them: it decides most clips early and cheaply and sends the rest to the stronger model. Deferring 16%
 of clips to ReStraV reaches 0.74 accuracy at 6&times; less compute than ReStraV alone.
 </details>

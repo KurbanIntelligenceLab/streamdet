@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the AAAI 2027 paper below."
-title: "streamdet: Anytime Detection of AI-Generated Video from the Compressed Bitstream"
+title: "Detect Early, Escalate Rarely: Anytime Detection of AI-Generated Video from the Compressed Bitstream"
 abstract: >-
   Reference implementation of a streaming detector for AI-generated video. It scores the H.264
   codec motion vectors already present in the compressed bitstream one group of pictures at a
