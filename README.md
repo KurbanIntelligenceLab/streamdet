@@ -35,15 +35,9 @@ the compressed bitstream, scores them one group of pictures (GOP) at a time on a
 as the evidence is strong. Only the few clips that end near the decision threshold are escalated to a
 pixel model or a vision-language model (VLM) on a GPU.
 
-<p align="center">
-  <img alt="Figure 1: a generated, a real and an uncertain clip scored one GOP at a time from codec motion vectors; the generated clip is flagged at GOP 2, the real clip is cleared at stream end, and the uncertain clip is deferred to a GPU detector" src="docs/assets/teaser.png" width="60%">
-</p>
-
-<br>
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.png">
-  <img alt="Key results: 0.85 AUC from the first group of pictures; five orders of magnitude less compute per GOP than a pixel model; 16% of clips reach a GPU at pixel-model accuracy" src="docs/assets/stats-light.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+  <img alt="Figure 1, a generated, a real and an uncertain clip scored one GOP at a time from codec motion vectors: the generated clip is flagged at GOP 2, the real clip is cleared at stream end, and the uncertain clip is deferred to a GPU detector. Key results: 0.85 AUC from the first group of pictures; five orders of magnitude less compute per GOP than a pixel model; 16% of clips reach a GPU at pixel-model accuracy." src="docs/assets/hero-light.png" width="100%">
 </picture>
 
 ## How it works
