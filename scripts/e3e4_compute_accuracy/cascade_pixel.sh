@@ -1,6 +1,6 @@
 #!/bin/bash
 # E3/E4: codec->pixel cascade. Compute accounting + deferral-gain sweep (Prop 3).
-# MACs: stage 1 ~1e5 per GOP (CPU parse + score), pixel CNN 1.76e10 per chunk.
+# MACs: stage 1 ~1e5 per GOP (CPU parse + score), pixel model 1.76e10 per chunk.
 set -euo pipefail
 export PYTHONPATH="${REPO_ROOT:-$PWD}:${VIDAUDIT_PATH:-}:${PYTHONPATH:-}"
 python -m streamdet.analysis.cascade \
