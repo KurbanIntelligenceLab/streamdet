@@ -163,16 +163,6 @@ pinned to a fixed number of motion frames so that clip length cannot leak into t
 no scorable chunk abstains with a floor score rather than being dropped.
 </details>
 
-<details>
-<summary><b>What changed since the preprint?</b></summary>
-<br>
-GenVidBench reuses prompts, so one <code>video_id</code> can name clips from several generators; the
-preprint code merged them. Generated clips are now keyed by <code>generator::video_id</code>, and the
-codec, pixel and ReStraV stages share one leave-one-generator-out split, so every cascade compares
-paired clips. The corrected numbers are those in the AAAI paper and its supplement.
-<code>--no-uid-generator</code> restores the preprint's keying.
-</details>
-
 ## Citation
 
 ```bibtex
